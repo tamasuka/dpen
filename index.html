@@ -62,15 +62,10 @@
             }
         }
 
-        /* Safe area padding helpers */
-        .safe-top {
-            padding-top: max(0.5rem, env(safe-area-inset-top));
-        }
-        .safe-bottom {
-            padding-bottom: max(0.6rem, env(safe-area-inset-bottom));
-        }
+        .safe-top { padding-top: max(0.55rem, env(safe-area-inset-top)); }
+        .safe-bottom { padding-bottom: max(0.65rem, env(safe-area-inset-bottom)); }
 
-        /* 60FPS FX Canvas (Contained inside #app-shell) */
+        /* 60FPS FX Canvas */
         #fx-canvas {
             position: absolute;
             inset: 0;
@@ -115,7 +110,7 @@
         .word-card {
             position: absolute;
             transform: translate(-50%, -50%);
-            padding: 0.7rem 1.4rem;
+            padding: 0.7rem 1.35rem;
             border-radius: 9999px;
             background: rgba(12, 18, 44, 0.94);
             border: 2.5px solid var(--neon-cyan);
@@ -213,9 +208,7 @@
             40% { transform: scale(1.45); }
             100% { transform: scale(1); }
         }
-        .combo-pop {
-            animation: comboPop 0.22s ease-out;
-        }
+        .combo-pop { animation: comboPop 0.22s ease-out; }
 
         /* Danger Line */
         .danger-line {
@@ -240,10 +233,22 @@
         .glow-magenta { text-shadow: 0 0 12px rgba(255, 0, 234, 0.85), 0 0 22px rgba(255, 0, 234, 0.45); }
         .glow-gold { text-shadow: 0 0 14px rgba(255, 215, 0, 0.9), 0 0 24px rgba(255, 165, 0, 0.5); }
 
+        /* Course Card Hover/Active */
+        .course-card {
+            background: linear-gradient(145deg, rgba(18, 25, 56, 0.92), rgba(10, 14, 34, 0.96));
+            border: 1.5px solid rgba(0, 243, 255, 0.28);
+            transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .course-card:active {
+            transform: scale(0.98);
+            border-color: rgba(0, 243, 255, 0.75);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.28);
+        }
+
         /* Custom Scrollbar */
         .custom-scroll::-webkit-scrollbar { width: 5px; }
-        .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 99px; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.45); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.4); border-radius: 99px; }
     </style>
 </head>
 <body>
@@ -258,10 +263,12 @@
         <div id="fever-frame"></div>
         <div id="flash-overlay"></div>
 
-        <!-- Main Game Wrapper (Shakes on hit) -->
+        <!-- =================================================================== -->
+        <!-- GAMEPLAY SCREEN                                                     -->
+        <!-- =================================================================== -->
         <div id="game-wrapper" class="relative z-10 flex flex-col w-full h-full">
 
-            <!-- 1. COMPACT TOP STATUS BAR (Score, Combo, Lives ONLY) -->
+            <!-- 1. COMPACT TOP STATUS BAR -->
             <header class="safe-top px-4 pb-2 bg-[#0a0d24]/90 backdrop-blur-md border-b border-cyan-500/25 shrink-0 flex items-center justify-between">
                 <div class="flex items-center gap-4">
                     <div>
@@ -282,20 +289,19 @@
                 <div id="hud-lives" class="flex items-center gap-0.5 text-sm" aria-label="Lives"></div>
             </header>
 
-            <!-- FEVER Progress Bar (5 Combo to Fever) -->
+            <!-- FEVER Progress Bar -->
             <div class="w-full h-1.5 bg-slate-900/90 overflow-hidden shrink-0">
                 <div id="fever-bar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-300 transition-all duration-200"></div>
             </div>
 
             <!-- 2. WIDE CENTER PLAYFIELD -->
             <main id="playfield" class="relative flex-1 w-full overflow-hidden">
-                <!-- Active Falling Word Card -->
                 <div id="words-layer" class="absolute inset-0 pointer-events-none"></div>
 
-                <!-- Center Correct Answer Hint Toast (Shown on miss/drop) -->
-                <div id="hint-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-25 w-[88%] max-w-[360px] px-4 py-3 rounded-2xl bg-[#141a3a]/95 border-2 border-amber-400/80 shadow-[0_0_30px_rgba(255,215,0,0.4)] text-center">
+                <!-- Center Correct Answer Hint Toast -->
+                <div id="hint-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[88%] max-w-[360px] px-4 py-3 rounded-2xl bg-[#141a3a]/95 border-2 border-amber-400/80 shadow-[0_0_30px_rgba(255,215,0,0.4)] text-center">
                     <div class="text-[11px] font-bold text-amber-300/90 mb-0.5">正解はこれだったよ！</div>
-                    <div id="hint-toast-text" class="text-lg font-black text-white"></div>
+                    <div id="hint-toast-text" class="text-base sm:text-lg font-black text-white"></div>
                 </div>
 
                 <!-- Danger Line -->
@@ -306,145 +312,242 @@
             <section id="controls-panel" class="px-3 pt-3 pb-2 bg-[#090c1f]/95 backdrop-blur-lg border-t border-cyan-500/30 shrink-0">
                 <div id="choices-grid" class="grid grid-cols-2 gap-2.5">
                     <button data-idx="0" class="choice-btn rounded-2xl px-2 py-3 min-h-[72px] flex items-center justify-center text-center">
-                        <span class="choice-text text-xl font-black text-white tracking-wide leading-snug">---</span>
+                        <span class="choice-text text-lg sm:text-xl font-black text-white tracking-wide leading-snug">---</span>
                     </button>
                     <button data-idx="1" class="choice-btn rounded-2xl px-2 py-3 min-h-[72px] flex items-center justify-center text-center">
-                        <span class="choice-text text-xl font-black text-white tracking-wide leading-snug">---</span>
+                        <span class="choice-text text-lg sm:text-xl font-black text-white tracking-wide leading-snug">---</span>
                     </button>
                     <button data-idx="2" class="choice-btn rounded-2xl px-2 py-3 min-h-[72px] flex items-center justify-center text-center">
-                        <span class="choice-text text-xl font-black text-white tracking-wide leading-snug">---</span>
+                        <span class="choice-text text-lg sm:text-xl font-black text-white tracking-wide leading-snug">---</span>
                     </button>
                     <button data-idx="3" class="choice-btn rounded-2xl px-2 py-3 min-h-[72px] flex items-center justify-center text-center">
-                        <span class="choice-text text-xl font-black text-white tracking-wide leading-snug">---</span>
+                        <span class="choice-text text-lg sm:text-xl font-black text-white tracking-wide leading-snug">---</span>
                     </button>
                 </div>
             </section>
 
-            <!-- 4. DEDICATED BOTTOM CONTROL BAR (Thumb-reachable settings & quit) -->
-            <nav class="safe-bottom px-3 pt-1.5 bg-[#060816]/98 border-t border-white/10 shrink-0 flex items-center gap-2">
-                <!-- Prominent Replay Voice Button -->
-                <button id="btn-replay-voice" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500/30 to-sky-500/30 active:scale-95 border border-cyan-400/70 text-cyan-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-[0_0_14px_rgba(0,243,255,0.25)] transition">
-                    <span class="text-base">🔊</span>
-                    <span>もう1回きく</span>
+            <!-- 4. DEDICATED BOTTOM CONTROL BAR -->
+            <nav class="safe-bottom px-2.5 pt-1.5 bg-[#060816]/98 border-t border-white/10 shrink-0 flex items-center gap-1.5">
+                <button id="btn-replay-voice" type="button" class="flex-1 min-h-[46px] py-2 px-2 rounded-xl bg-gradient-to-r from-cyan-500/30 to-sky-500/30 active:scale-95 border border-cyan-400/70 text-cyan-100 font-black text-xs flex items-center justify-center gap-1 shadow-[0_0_14px_rgba(0,243,255,0.25)] transition">
+                    <span class="text-sm">🔊</span>
+                    <span>もう1回</span>
                 </button>
 
-                <!-- Voice ON/OFF -->
-                <button id="btn-voice" class="py-2 px-2.5 rounded-xl bg-cyan-500/20 active:scale-95 border border-cyan-400/50 text-cyan-200 font-bold text-[11px] flex flex-col items-center justify-center min-w-[60px] leading-tight transition">
+                <button id="btn-pause" type="button" class="min-h-[46px] min-w-[66px] py-2 px-2.5 rounded-xl bg-amber-500/25 active:scale-95 border border-amber-400/70 text-amber-100 font-black text-xs flex items-center justify-center gap-1 shadow-[0_0_12px_rgba(255,215,0,0.2)] transition">
+                    <span class="text-sm">⏸️</span>
+                    <span>停止</span>
+                </button>
+
+                <button id="btn-voice" type="button" class="min-h-[46px] py-1.5 px-2 rounded-xl bg-cyan-500/20 active:scale-95 border border-cyan-400/50 text-cyan-200 font-bold text-[10px] flex flex-col items-center justify-center min-w-[50px] leading-tight transition">
                     <span id="icon-voice" class="text-sm">🗣️</span>
                     <span id="label-voice">声 ON</span>
                 </button>
 
-                <!-- SE ON/OFF -->
-                <button id="btn-sound" class="py-2 px-2.5 rounded-xl bg-cyan-500/20 active:scale-95 border border-cyan-400/50 text-cyan-200 font-bold text-[11px] flex flex-col items-center justify-center min-w-[56px] leading-tight transition">
+                <button id="btn-sound" type="button" class="min-h-[46px] py-1.5 px-2 rounded-xl bg-cyan-500/20 active:scale-95 border border-cyan-400/50 text-cyan-200 font-bold text-[10px] flex flex-col items-center justify-center min-w-[48px] leading-tight transition">
                     <span id="icon-sound" class="text-sm">🎵</span>
                     <span id="label-sound">SE ON</span>
                 </button>
 
-                <!-- Quit Button -->
-                <button id="btn-quit" class="py-2 px-2.5 rounded-xl bg-rose-500/20 active:scale-95 border border-rose-400/50 text-rose-200 font-bold text-[11px] flex flex-col items-center justify-center min-w-[56px] leading-tight transition">
+                <button id="btn-quit" type="button" class="min-h-[46px] py-1.5 px-2 rounded-xl bg-rose-500/20 active:scale-95 border border-rose-400/50 text-rose-200 font-bold text-[10px] flex flex-col items-center justify-center min-w-[48px] leading-tight transition">
                     <span class="text-sm">🚪</span>
                     <span>やめる</span>
                 </button>
             </nav>
         </div>
 
-        <!-- START SCREEN MODAL -->
-        <div id="start-screen" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-[#050612]/92 backdrop-blur-md overflow-y-auto">
-            <div class="w-full bg-[#0c112a]/96 border-2 border-cyan-400/45 rounded-3xl p-5 shadow-[0_0_45px_rgba(0,243,255,0.22)] text-center my-auto">
-                <div class="inline-block px-3 py-0.5 mb-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 text-[10px] font-cyber tracking-widest">
-                    RELAXED DOPAMINE VOCAB
+        <!-- =================================================================== -->
+        <!-- SCREEN 1: HAMARU-STYLE COURSE SELECTION SCREEN                      -->
+        <!-- =================================================================== -->
+        <div id="course-screen" class="absolute inset-0 z-30 flex flex-col bg-[#060612]/96 backdrop-blur-md">
+            <header class="safe-top px-5 pt-4 pb-3 border-b border-cyan-500/20 shrink-0">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[10px] font-cyber tracking-[0.22em] text-fuchsia-400 font-bold">DOPAMINE ENGLISH</div>
+                        <h1 class="text-2xl font-cyber font-black tracking-tight text-white glow-cyan leading-tight">WORD BLAST</h1>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-[11px] font-bold text-cyan-200">
+                        まったり版
+                    </span>
                 </div>
-                <h1 class="text-3xl font-cyber font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 drop-shadow-[0_0_16px_rgba(0,243,255,0.6)]">
-                    WORD BLAST
-                </h1>
-                <p class="text-xs font-bold text-cyan-200/90 mt-0.5 mb-3.5">
-                    まったりドパガキ英単語 ✨
-                </p>
+                <p class="text-xs text-slate-300 mt-1.5">遊びたいコースを選んでね！降ってくる英単語を読み上げてくれるよ</p>
+            </header>
 
-                <!-- 1. Level Selector (3 Levels + ALL MIX) -->
-                <div class="text-left mb-3">
-                    <div class="text-[11px] font-bold text-slate-400 mb-1.5">① 単語レベル</div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button data-diff="lv1" class="diff-btn selected py-2 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/25 text-white font-bold text-xs shadow-[0_0_12px_rgba(0,243,255,0.4)] transition">
-                            LV.1 超入門
-                            <span class="block text-[10px] font-normal text-cyan-100/80">基本の45語</span>
-                        </button>
-                        <button data-diff="lv2" class="diff-btn py-2 px-2 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition">
-                            LV.2 日常基本
-                            <span class="block text-[10px] font-normal text-slate-400">身近な45語</span>
-                        </button>
-                        <button data-diff="lv3" class="diff-btn py-2 px-2 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition">
-                            LV.3 ステップアップ
-                            <span class="block text-[10px] font-normal text-slate-400">表現の45語</span>
-                        </button>
-                        <button data-diff="mix" class="diff-btn py-2 px-2 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition">
-                            🌈 全レベルMIX
-                            <span class="block text-[10px] font-normal text-slate-400">全135語ランダム</span>
+            <div id="course-list" class="custom-scroll flex-1 overflow-y-auto px-4 py-3.5 space-y-2.5">
+                <!-- Populated dynamically by renderCourseList() -->
+            </div>
+
+            <footer class="safe-bottom px-4 pt-2 pb-2 text-center border-t border-white/10 bg-[#050612]/90 shrink-0">
+                <p class="text-[11px] text-slate-400">🔊 iPhoneの方は消音モードをオフ＆Safariで開くと読み上げが聞こえるよ</p>
+            </footer>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- SCREEN 2: PRE-PLAY SETUP SCREEN                                     -->
+        <!-- =================================================================== -->
+        <div id="setup-screen" class="hidden absolute inset-0 z-30 flex flex-col bg-[#060612]/97 backdrop-blur-md">
+            <!-- Top Nav -->
+            <header class="safe-top px-4 pb-3 border-b border-cyan-500/20 flex items-center justify-between shrink-0">
+                <button id="btn-back-courses" type="button" class="px-3 py-2 rounded-xl bg-white/10 active:scale-95 border border-white/15 text-xs font-bold text-slate-200 flex items-center gap-1 transition">
+                    <span>‹</span>
+                    <span>コース一覧</span>
+                </button>
+                <div class="text-xs font-cyber tracking-widest text-cyan-300 font-bold">PLAY SETUP</div>
+                <div class="w-[82px]"></div>
+            </header>
+
+            <!-- Scrollable Setup Body -->
+            <div class="custom-scroll flex-1 overflow-y-auto px-4 py-4 space-y-4">
+                <!-- Selected Course Card -->
+                <div class="rounded-3xl p-4 bg-gradient-to-br from-[#131a3d] to-[#0a0f26] border border-cyan-400/35 shadow-[0_0_25px_rgba(0,243,255,0.14)]">
+                    <div class="flex items-start gap-3.5">
+                        <div id="setup-icon" class="w-14 h-14 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-center text-3xl shrink-0">🌱</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span id="setup-badge" class="px-2 py-0.5 rounded-full text-[10px] font-cyber font-black border bg-emerald-500/25 text-emerald-300 border-emerald-400/40">LV.1</span>
+                                <span id="setup-word-count" class="text-xs font-bold text-slate-400">45語</span>
+                            </div>
+                            <h2 id="setup-title" class="text-base sm:text-lg font-black text-white leading-snug">超入門（身近な言葉）</h2>
+                            <p id="setup-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">りんご・犬・太陽など、まずはここから！</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between">
+                        <div>
+                            <div class="text-[10px] font-cyber text-slate-400">BEST SCORE</div>
+                            <div id="setup-best-score" class="text-lg font-cyber font-black text-amber-300 glow-gold">0</div>
+                        </div>
+                        <button id="btn-open-preview" type="button" class="px-3.5 py-2.5 rounded-xl bg-cyan-500/20 active:scale-95 border border-cyan-400/50 text-cyan-200 font-bold text-xs flex items-center gap-1.5 transition">
+                            <span>📖</span>
+                            <span>単語リストを予習する</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- 2. Speed Selector -->
-                <div class="text-left mb-3">
-                    <div class="text-[11px] font-bold text-slate-400 mb-1.5">② 落ちてくるスピード</div>
+                <!-- Falling Speed Setting -->
+                <div class="rounded-2xl p-3.5 bg-white/5 border border-white/10">
+                    <div class="text-xs font-bold text-amber-300 mb-2.5 flex items-center gap-1.5">
+                        <span>🐢</span>
+                        <span>降ってくるスピード</span>
+                    </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <button data-speed="super_slow" class="speed-btn selected py-2 px-1 rounded-xl border-2 border-amber-300 bg-amber-400/20 text-white font-bold text-xs shadow-[0_0_12px_rgba(255,215,0,0.35)] transition">
-                            超ゆっくり
-                            <span class="block text-[10px] font-normal text-amber-100/80">約16秒</span>
+                        <button type="button" data-speed="super_slow" class="speed-btn selected py-2.5 px-1.5 rounded-xl border-2 border-amber-300 bg-amber-400/20 text-white shadow-[0_0_12px_rgba(255,215,0,0.35)] text-center transition">
+                            <div class="text-sm font-black">超ゆっくり</div>
+                            <div class="text-[10px] opacity-80 mt-0.5">約15秒</div>
                         </button>
-                        <button data-speed="slow" class="speed-btn py-2 px-1 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition">
-                            ゆっくり
-                            <span class="block text-[10px] font-normal text-slate-400">約11秒</span>
+                        <button type="button" data-speed="slow" class="speed-btn py-2.5 px-1.5 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 text-center transition">
+                            <div class="text-sm font-black">ゆっくり</div>
+                            <div class="text-[10px] opacity-75 mt-0.5">約10秒</div>
                         </button>
-                        <button data-speed="normal" class="speed-btn py-2 px-1 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition">
-                            ふつう
-                            <span class="block text-[10px] font-normal text-slate-400">約7.5秒</span>
+                        <button type="button" data-speed="normal" class="speed-btn py-2.5 px-1.5 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 text-center transition">
+                            <div class="text-sm font-black">ふつう</div>
+                            <div class="text-[10px] opacity-75 mt-0.5">約7秒</div>
                         </button>
                     </div>
                 </div>
 
-                <!-- 3. Endless Relaxed Toggle (Default ON) -->
-                <label class="flex items-center justify-between bg-white/5 border border-white/15 rounded-2xl px-3.5 py-2.5 mb-3.5 cursor-pointer">
-                    <div class="text-left">
-                        <div class="text-xs font-bold text-white">ライフ無限（まったり練習）</div>
-                        <div class="text-[10px] text-slate-400">ゲームオーバーなしで安心プレイ</div>
+                <!-- Endless Practice Mode Toggle -->
+                <label class="rounded-2xl p-3.5 bg-white/5 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
+                    <div>
+                        <div class="text-sm font-black text-emerald-300 flex items-center gap-1.5">
+                            <span>♾️</span>
+                            <span>ライフ無限（まったり練習）</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">ゲームオーバーなしで好きなだけ遊べるよ</div>
                     </div>
-                    <input id="toggle-endless" type="checkbox" checked class="w-5 h-5 accent-cyan-400 rounded cursor-pointer">
+                    <input id="toggle-endless" type="checkbox" checked class="w-6 h-6 accent-emerald-400 rounded cursor-pointer shrink-0">
                 </label>
 
-                <!-- Start Button -->
-                <button id="btn-start" class="w-full py-3.5 rounded-2xl font-cyber font-black text-lg tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_26px_rgba(0,243,255,0.6)] active:scale-[0.98] transition">
-                    スタート！ ▶
-                </button>
+                <!-- Sound & Voice Toggles -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="setup-toggle-voice" type="button" class="py-3 px-3 rounded-2xl bg-cyan-500/15 active:scale-95 border border-cyan-400/45 text-cyan-100 font-bold text-xs flex items-center justify-center gap-2 transition">
+                        <span id="setup-voice-icon" class="text-base">🗣️</span>
+                        <span id="setup-voice-label">読み上げ ON</span>
+                    </button>
+                    <button id="setup-toggle-se" type="button" class="py-3 px-3 rounded-2xl bg-cyan-500/15 active:scale-95 border border-cyan-400/45 text-cyan-100 font-bold text-xs flex items-center justify-center gap-2 transition">
+                        <span id="setup-se-icon" class="text-base">🎵</span>
+                        <span id="setup-se-label">効果音 ON</span>
+                    </button>
+                </div>
+            </div>
 
-                <!-- iPhone Friendly Audio Note -->
-                <p class="mt-3 text-[10px] leading-relaxed text-slate-400">
-                    ※iPhoneで音声が出ない時は本体の消音モードをオフ＆Safariで開いてね
-                </p>
+            <!-- Start Button -->
+            <div class="safe-bottom px-4 pt-3 bg-[#060816]/95 border-t border-cyan-500/20 shrink-0">
+                <button id="btn-start" type="button" class="w-full py-4 rounded-2xl font-black text-lg tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_28px_rgba(0,243,255,0.55)] active:scale-95 transition">
+                    🚀 スタート！
+                </button>
             </div>
         </div>
 
-        <!-- QUIT CONFIRMATION MODAL (No browser confirm()) -->
-        <div id="quit-modal" class="hidden absolute inset-0 z-35 flex items-center justify-center p-5 bg-[#050612]/80 backdrop-blur-sm">
-            <div class="w-full max-w-[320px] bg-[#101634] border-2 border-cyan-400/50 rounded-3xl p-5 text-center shadow-[0_0_35px_rgba(0,243,255,0.25)]">
-                <div class="text-2xl mb-1">🚪</div>
-                <h3 class="text-base font-black text-white mb-1">プレイを終了しますか？</h3>
-                <p class="text-xs text-slate-300 mb-4">これまでの結果と復習リストを見られます</p>
-                <div class="flex gap-2.5">
-                    <button id="btn-quit-cancel" class="flex-1 py-2.5 rounded-xl bg-white/10 text-slate-200 font-bold text-sm active:scale-95 transition">
-                        つづける
+        <!-- =================================================================== -->
+        <!-- WORD LIST PREVIEW MODAL (z-50)                                      -->
+        <!-- =================================================================== -->
+        <div id="preview-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#050612]/90 backdrop-blur-md">
+            <div class="w-full max-w-[400px] max-h-[85dvh] bg-[#0e1430] border-2 border-cyan-400/60 rounded-3xl p-4 shadow-[0_0_40px_rgba(0,243,255,0.3)] flex flex-col">
+                <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10 shrink-0">
+                    <div class="min-w-0 pr-2">
+                        <h3 class="text-base font-black text-white">📖 単語リスト予習</h3>
+                        <p id="preview-modal-subtitle" class="text-[11px] text-cyan-300 truncate mt-0.5"></p>
+                    </div>
+                    <button id="btn-close-preview" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 active:scale-95 border border-white/15 text-xs font-bold text-white shrink-0">
+                        閉じる ✕
                     </button>
-                    <button id="btn-quit-confirm" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-fuchsia-500 text-white font-black text-sm active:scale-95 transition">
-                        結果を見る
+                </div>
+                <div id="preview-word-list" class="custom-scroll flex-1 overflow-y-auto space-y-1.5 pr-1">
+                    <!-- Populated dynamically by openWordPreviewModal() -->
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- PAUSE MODAL (z-50)                                                  -->
+        <!-- =================================================================== -->
+        <div id="pause-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#050612]/85 backdrop-blur-sm">
+            <div class="w-full max-w-[330px] bg-[#101634] border-2 border-amber-400/70 rounded-3xl p-6 text-center shadow-[0_0_40px_rgba(255,215,0,0.28)]">
+                <div class="text-3xl mb-1.5">⏸️</div>
+                <h3 class="text-lg font-black text-white mb-1.5">一時停止中</h3>
+                <p class="text-xs text-slate-300 mb-5 leading-relaxed">ひと休みしたら再開しよう！</p>
+                <div class="flex flex-col gap-2.5">
+                    <button id="btn-pause-resume" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-teal-300 text-black font-black text-sm active:scale-95 transition">
+                        ▶️ 再開する
+                    </button>
+                    <button id="btn-pause-restart" type="button" class="w-full py-3 rounded-2xl bg-indigo-500/25 border border-indigo-400/60 text-indigo-100 font-bold text-sm active:scale-95 transition">
+                        🔄 最初からやり直す
+                    </button>
+                    <button id="btn-pause-menu" type="button" class="w-full py-3 rounded-2xl bg-rose-500/20 border border-rose-400/50 text-rose-100 font-bold text-sm active:scale-95 transition">
+                        🚪 コース選択へ戻る
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- RESULT / GAME OVER MODAL -->
-        <div id="gameover-screen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-[#050612]/92 backdrop-blur-md">
-            <div class="w-full bg-[#0c112a]/96 border-2 border-fuchsia-500/50 rounded-3xl p-5 shadow-[0_0_45px_rgba(255,0,234,0.25)] text-center max-h-[90dvh] flex flex-col">
-                <div id="res-subtitle" class="text-xs font-bold tracking-wider text-cyan-300 mb-0.5">おつかれさま！</div>
+        <!-- =================================================================== -->
+        <!-- QUIT CONFIRMATION MODAL (z-50, never uses browser confirm())        -->
+        <!-- =================================================================== -->
+        <div id="quit-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center p-5 bg-[#050612]/85 backdrop-blur-sm">
+            <div class="w-full max-w-[330px] bg-[#101634] border-2 border-cyan-400/60 rounded-3xl p-6 text-center shadow-[0_0_40px_rgba(0,243,255,0.3)]">
+                <div class="text-3xl mb-1.5">🚪</div>
+                <h3 class="text-lg font-black text-white mb-1.5">ゲームをやめますか？</h3>
+                <p class="text-xs text-slate-300 mb-5 leading-relaxed">タイトル（コース一覧）に戻ります</p>
+                <div class="flex flex-col gap-2.5">
+                    <button id="btn-quit-resume" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-teal-300 text-black font-black text-sm active:scale-95 transition">
+                        続ける
+                    </button>
+                    <button id="btn-quit-title" type="button" class="w-full py-3 rounded-2xl bg-rose-500/25 border border-rose-400/60 text-rose-100 font-bold text-sm active:scale-95 transition">
+                        タイトルに戻る
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- RESULT / GAME OVER MODAL                                            -->
+        <!-- =================================================================== -->
+        <div id="gameover-screen" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#050612]/94 backdrop-blur-md">
+            <div class="w-full bg-[#0c112a]/98 border-2 border-fuchsia-500/50 rounded-3xl p-5 shadow-[0_0_45px_rgba(255,0,234,0.25)] text-center max-h-[90dvh] flex flex-col">
+                <div class="flex items-center justify-center gap-2 mb-0.5">
+                    <span id="res-subtitle" class="text-xs font-bold tracking-wider text-cyan-300">おつかれさま！</span>
+                    <span id="res-new-record" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-cyber font-black animate-bounce">NEW RECORD!</span>
+                </div>
                 <h2 id="res-title" class="text-2xl font-cyber font-black text-white glow-magenta mb-3">RESULT</h2>
 
                 <!-- Stats -->
@@ -458,12 +561,12 @@
                         <div id="res-combo" class="text-lg font-cyber font-black text-fuchsia-300">0</div>
                     </div>
                     <div class="bg-white/5 rounded-2xl p-2 border border-white/10">
-                        <div class="text-[10px] font-bold text-slate-400">正解数</div>
-                        <div id="res-correct" class="text-lg font-cyber font-black text-emerald-300">0</div>
+                        <div class="text-[10px] font-bold text-slate-400">正解率</div>
+                        <div id="res-accuracy" class="text-lg font-cyber font-black text-emerald-300">0%</div>
                     </div>
                 </div>
 
-                <!-- Missed Words Review (Tap any row to hear pronunciation) -->
+                <!-- Missed Words Review -->
                 <div class="text-left flex-1 min-h-0 flex flex-col mb-3.5">
                     <div class="text-xs font-bold text-cyan-300 mb-1.5 flex items-center justify-between">
                         <span>📝 間違えた単語（タップで発音）</span>
@@ -476,11 +579,11 @@
 
                 <!-- Action Buttons -->
                 <div class="flex gap-2.5 shrink-0">
-                    <button id="btn-menu" class="px-4 py-3 rounded-2xl font-bold text-sm text-slate-200 bg-white/10 active:scale-95 border border-white/15 transition">
-                        設定へ
+                    <button id="btn-menu" type="button" class="px-4 py-3 rounded-2xl font-bold text-sm text-slate-200 bg-white/10 active:scale-95 border border-white/15 transition">
+                        コース選択へ
                     </button>
-                    <button id="btn-retry" class="flex-1 py-3 rounded-2xl font-black text-base tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_22px_rgba(0,243,255,0.5)] active:scale-95 transition">
-                        もう1回あそぶ ↻
+                    <button id="btn-retry" type="button" class="flex-1 py-3 rounded-2xl font-black text-base tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_22px_rgba(0,243,255,0.5)] active:scale-95 transition">
+                        もう1回遊ぶ ↻
                     </button>
                 </div>
             </div>
@@ -491,98 +594,258 @@
     <script>
         /**
          * ============================================================================
-         * 1. VOCABULARY DATABASE (135 Words with Natural Adult-Level Kanji+Kana)
+         * 1. SCALABLE WORD PACKS DATABASE (Easy to add new courses anytime!)
          * ============================================================================
          */
-        const VOCAB_DB = {
-            lv1: [
-                { en: "apple", ja: "りんご" }, { en: "dog", ja: "犬" },
-                { en: "cat", ja: "猫" }, { en: "water", ja: "水" },
-                { en: "fire", ja: "火" }, { en: "sun", ja: "太陽" },
-                { en: "moon", ja: "月" }, { en: "star", ja: "星" },
-                { en: "book", ja: "本" }, { en: "time", ja: "時間" },
-                { en: "friend", ja: "友達" }, { en: "music", ja: "音楽" },
-                { en: "love", ja: "愛" }, { en: "happy", ja: "幸せ" },
-                { en: "eat", ja: "食べる" }, { en: "sleep", ja: "眠る" },
-                { en: "walk", ja: "歩く" }, { en: "run", ja: "走る" },
-                { en: "smile", ja: "微笑む" }, { en: "flower", ja: "花" },
-                { en: "sky", ja: "空" }, { en: "sea", ja: "海" },
-                { en: "mountain", ja: "山" }, { en: "rain", ja: "雨" },
-                { en: "snow", ja: "雪" }, { en: "morning", ja: "朝" },
-                { en: "night", ja: "夜" }, { en: "dream", ja: "夢" },
-                { en: "heart", ja: "心" }, { en: "hand", ja: "手" },
-                { en: "eye", ja: "目" }, { en: "bird", ja: "鳥" },
-                { en: "fish", ja: "魚" }, { en: "tree", ja: "木" },
-                { en: "house", ja: "家" }, { en: "car", ja: "車" },
-                { en: "train", ja: "電車" }, { en: "school", ja: "学校" },
-                { en: "world", ja: "世界" }, { en: "new", ja: "新しい" },
-                { en: "big", ja: "大きい" }, { en: "small", ja: "小さい" },
-                { en: "hot", ja: "熱い・暑い" }, { en: "cold", ja: "冷たい・寒い" },
-                { en: "good", ja: "良い" }
-            ],
-            lv2: [
-                { en: "thank", ja: "感謝する" }, { en: "sorry", ja: "申し訳ない" },
-                { en: "help", ja: "助ける" }, { en: "think", ja: "考える" },
-                { en: "know", ja: "知っている" }, { en: "make", ja: "作る" },
-                { en: "give", ja: "与える" }, { en: "take", ja: "取る" },
-                { en: "buy", ja: "買う" }, { en: "work", ja: "働く" },
-                { en: "play", ja: "遊ぶ" }, { en: "read", ja: "読む" },
-                { en: "write", ja: "書く" }, { en: "listen", ja: "聴く" },
-                { en: "speak", ja: "話す" }, { en: "watch", ja: "見る" },
-                { en: "travel", ja: "旅行する" }, { en: "station", ja: "駅" },
-                { en: "hospital", ja: "病院" }, { en: "library", ja: "図書館" },
-                { en: "kitchen", ja: "台所" }, { en: "window", ja: "窓" },
-                { en: "season", ja: "季節" }, { en: "spring", ja: "春" },
-                { en: "summer", ja: "夏" }, { en: "autumn", ja: "秋" },
-                { en: "winter", ja: "冬" }, { en: "weather", ja: "天気" },
-                { en: "tomorrow", ja: "明日" }, { en: "yesterday", ja: "昨日" },
-                { en: "today", ja: "今日" }, { en: "always", ja: "いつも" },
-                { en: "sometimes", ja: "時々" }, { en: "never", ja: "決して〜ない" },
-                { en: "beautiful", ja: "美しい" }, { en: "easy", ja: "簡単" },
-                { en: "difficult", ja: "難しい" }, { en: "important", ja: "大切な" },
-                { en: "delicious", ja: "美味しい" }, { en: "tired", ja: "疲れた" },
-                { en: "hungry", ja: "空腹な" }, { en: "busy", ja: "忙しい" },
-                { en: "free", ja: "自由・無料" }, { en: "ready", ja: "準備できた" },
-                { en: "special", ja: "特別な" }
-            ],
-            lv3: [
-                { en: "future", ja: "未来" }, { en: "memory", ja: "記憶" },
-                { en: "secret", ja: "秘密" }, { en: "promise", ja: "約束" },
-                { en: "miracle", ja: "奇跡" }, { en: "courage", ja: "勇気" },
-                { en: "freedom", ja: "自由" }, { en: "hope", ja: "希望" },
-                { en: "peace", ja: "平和" }, { en: "truth", ja: "真実" },
-                { en: "chance", ja: "機会" }, { en: "choice", ja: "選択" },
-                { en: "reason", ja: "理由" }, { en: "answer", ja: "答え" },
-                { en: "question", ja: "質問" }, { en: "problem", ja: "問題" },
-                { en: "idea", ja: "発想" }, { en: "change", ja: "変化" },
-                { en: "power", ja: "力" }, { en: "energy", ja: "活力" },
-                { en: "magic", ja: "魔法" }, { en: "shadow", ja: "影" },
-                { en: "light", ja: "光" }, { en: "voice", ja: "声" },
-                { en: "silence", ja: "静寂" }, { en: "journey", ja: "旅" },
-                { en: "adventure", ja: "冒険" }, { en: "treasure", ja: "宝物" },
-                { en: "forest", ja: "森" }, { en: "island", ja: "島" },
-                { en: "bridge", ja: "橋" }, { en: "castle", ja: "城" },
-                { en: "crown", ja: "王冠" }, { en: "sword", ja: "剣" },
-                { en: "shield", ja: "盾" }, { en: "believe", ja: "信じる" },
-                { en: "remember", ja: "覚えている" }, { en: "forget", ja: "忘れる" },
-                { en: "protect", ja: "守る" }, { en: "discover", ja: "発見する" },
-                { en: "create", ja: "創造する" }, { en: "imagine", ja: "想像する" },
-                { en: "shine", ja: "輝く" }, { en: "forever", ja: "永遠に" },
-                { en: "destiny", ja: "運命" }
-            ]
-        };
-
-        function getActivePool(diff) {
-            if (diff === 'mix') {
-                return [...VOCAB_DB.lv1, ...VOCAB_DB.lv2, ...VOCAB_DB.lv3];
+        const WORD_PACKS = [
+            {
+                id: 'lv1',
+                icon: '🌱',
+                badge: 'LV.1',
+                badgeClass: 'bg-emerald-500/25 text-emerald-300 border-emerald-400/40',
+                title: '超入門（身近な言葉）',
+                desc: 'りんご・犬・太陽など、まずはここから！',
+                words: [
+                    { en: "apple", ja: "りんご" }, { en: "dog", ja: "犬" },
+                    { en: "cat", ja: "猫" }, { en: "water", ja: "水" },
+                    { en: "fire", ja: "火" }, { en: "sun", ja: "太陽" },
+                    { en: "moon", ja: "月" }, { en: "star", ja: "星" },
+                    { en: "book", ja: "本" }, { en: "time", ja: "時間" },
+                    { en: "friend", ja: "友達" }, { en: "love", ja: "愛" },
+                    { en: "happy", ja: "幸せ" }, { en: "eat", ja: "食べる" },
+                    { en: "sleep", ja: "眠る" }, { en: "walk", ja: "歩く" },
+                    { en: "run", ja: "走る" }, { en: "smile", ja: "微笑む" },
+                    { en: "flower", ja: "花" }, { en: "sky", ja: "空" },
+                    { en: "sea", ja: "海" }, { en: "mountain", ja: "山" },
+                    { en: "rain", ja: "雨" }, { en: "snow", ja: "雪" },
+                    { en: "morning", ja: "朝" }, { en: "night", ja: "夜" },
+                    { en: "dream", ja: "夢" }, { en: "heart", ja: "心" },
+                    { en: "hand", ja: "手" }, { en: "eye", ja: "目" },
+                    { en: "bird", ja: "鳥" }, { en: "fish", ja: "魚" },
+                    { en: "tree", ja: "木" }, { en: "house", ja: "家" },
+                    { en: "car", ja: "車" }, { en: "train", ja: "電車" },
+                    { en: "school", ja: "学校" }, { en: "world", ja: "世界" },
+                    { en: "new", ja: "新しい" }, { en: "big", ja: "大きい" },
+                    { en: "small", ja: "小さい" }, { en: "hot", ja: "熱い・暑い" },
+                    { en: "cold", ja: "冷たい・寒い" }, { en: "good", ja: "良い" },
+                    { en: "light", ja: "光" }
+                ]
+            },
+            {
+                id: 'lv2',
+                icon: '🌿',
+                badge: 'LV.2',
+                badgeClass: 'bg-cyan-500/25 text-cyan-300 border-cyan-400/40',
+                title: '入門（毎日の暮らし）',
+                desc: '図書館・天気・音楽など日常でよく使う言葉',
+                words: [
+                    { en: "library", ja: "図書館" }, { en: "weather", ja: "天気" },
+                    { en: "music", ja: "音楽" }, { en: "kitchen", ja: "台所" },
+                    { en: "bridge", ja: "橋" }, { en: "adventure", ja: "冒険" },
+                    { en: "thank", ja: "感謝する" }, { en: "sorry", ja: "申し訳ない" },
+                    { en: "help", ja: "助ける" }, { en: "think", ja: "考える" },
+                    { en: "know", ja: "知っている" }, { en: "make", ja: "作る" },
+                    { en: "give", ja: "与える" }, { en: "take", ja: "取る" },
+                    { en: "buy", ja: "買う" }, { en: "work", ja: "働く" },
+                    { en: "play", ja: "遊ぶ" }, { en: "read", ja: "読む" },
+                    { en: "write", ja: "書く" }, { en: "listen", ja: "聴く" },
+                    { en: "speak", ja: "話す" }, { en: "watch", ja: "見る" },
+                    { en: "travel", ja: "旅行する" }, { en: "station", ja: "駅" },
+                    { en: "hospital", ja: "病院" }, { en: "window", ja: "窓" },
+                    { en: "season", ja: "季節" }, { en: "spring", ja: "春" },
+                    { en: "summer", ja: "夏" }, { en: "autumn", ja: "秋" },
+                    { en: "winter", ja: "冬" }, { en: "tomorrow", ja: "明日" },
+                    { en: "yesterday", ja: "昨日" }, { en: "today", ja: "今日" },
+                    { en: "always", ja: "いつも" }, { en: "sometimes", ja: "時々" },
+                    { en: "beautiful", ja: "美しい" }, { en: "easy", ja: "簡単" },
+                    { en: "difficult", ja: "難しい" }, { en: "important", ja: "大切な" },
+                    { en: "delicious", ja: "美味しい" }, { en: "tired", ja: "疲れた" },
+                    { en: "hungry", ja: "空腹な" }, { en: "busy", ja: "忙しい" },
+                    { en: "special", ja: "特別な" }
+                ]
+            },
+            {
+                id: 'lv3',
+                icon: '🌳',
+                badge: 'LV.3',
+                badgeClass: 'bg-violet-500/25 text-violet-300 border-violet-400/40',
+                title: '初級（気持ちと世界）',
+                desc: '勇気・記憶・未来など表現が広がる45語',
+                words: [
+                    { en: "courage", ja: "勇気" }, { en: "memory", ja: "記憶" },
+                    { en: "future", ja: "未来" }, { en: "mystery", ja: "謎" },
+                    { en: "freedom", ja: "自由" }, { en: "honest", ja: "正直な" },
+                    { en: "secret", ja: "秘密" }, { en: "promise", ja: "約束" },
+                    { en: "miracle", ja: "奇跡" }, { en: "hope", ja: "希望" },
+                    { en: "peace", ja: "平和" }, { en: "truth", ja: "真実" },
+                    { en: "chance", ja: "機会" }, { en: "choice", ja: "選択" },
+                    { en: "reason", ja: "理由" }, { en: "answer", ja: "答え" },
+                    { en: "question", ja: "質問" }, { en: "problem", ja: "問題" },
+                    { en: "idea", ja: "発想" }, { en: "change", ja: "変化" },
+                    { en: "power", ja: "力" }, { en: "energy", ja: "活力" },
+                    { en: "magic", ja: "魔法" }, { en: "shadow", ja: "影" },
+                    { en: "voice", ja: "声" }, { en: "silence", ja: "静寂" },
+                    { en: "journey", ja: "旅" }, { en: "treasure", ja: "宝物" },
+                    { en: "forest", ja: "森" }, { en: "island", ja: "島" },
+                    { en: "castle", ja: "城" }, { en: "crown", ja: "王冠" },
+                    { en: "sword", ja: "剣" }, { en: "shield", ja: "盾" },
+                    { en: "believe", ja: "信じる" }, { en: "remember", ja: "覚えている" },
+                    { en: "forget", ja: "忘れる" }, { en: "protect", ja: "守る" },
+                    { en: "discover", ja: "発見する" }, { en: "create", ja: "創造する" },
+                    { en: "imagine", ja: "想像する" }, { en: "shine", ja: "輝く" },
+                    { en: "forever", ja: "永遠に" }, { en: "destiny", ja: "運命" },
+                    { en: "kindness", ja: "優しさ" }
+                ]
+            },
+            {
+                id: 'travel',
+                icon: '✈️',
+                badge: 'TRAVEL',
+                badgeClass: 'bg-sky-500/25 text-sky-300 border-sky-400/40',
+                title: '旅行英語（空港・ホテル・食事）',
+                desc: 'パスポート・予約・お会計など旅先で役立つ45語',
+                words: [
+                    { en: "passport", ja: "パスポート" }, { en: "departure", ja: "出発" },
+                    { en: "arrival", ja: "到着" }, { en: "baggage", ja: "手荷物" },
+                    { en: "reservation", ja: "予約" }, { en: "souvenir", ja: "お土産" },
+                    { en: "receipt", ja: "領収書" }, { en: "currency", ja: "通貨" },
+                    { en: "exchange", ja: "両替" }, { en: "delay", ja: "遅延" },
+                    { en: "customs", ja: "税関" }, { en: "platform", ja: "ホーム" },
+                    { en: "timetable", ja: "時刻表" }, { en: "entrance", ja: "入口" },
+                    { en: "exit", ja: "出口" }, { en: "restroom", ja: "お手洗い" },
+                    { en: "lobby", ja: "ロビー" }, { en: "breakfast", ja: "朝食" },
+                    { en: "menu", ja: "メニュー" }, { en: "bill", ja: "お会計" },
+                    { en: "discount", ja: "割引" }, { en: "tax-free", ja: "免税" },
+                    { en: "cash", ja: "現金" }, { en: "pharmacy", ja: "薬局" },
+                    { en: "emergency", ja: "緊急事態" }, { en: "boarding", ja: "搭乗" },
+                    { en: "terminal", ja: "ターミナル" }, { en: "insurance", ja: "保険" },
+                    { en: "embassy", ja: "大使館" }, { en: "guide", ja: "案内" },
+                    { en: "towel", ja: "タオル" }, { en: "elevator", ja: "エレベーター" },
+                    { en: "stairs", ja: "階段" }, { en: "allergy", ja: "アレルギー" },
+                    { en: "spicy", ja: "辛い" }, { en: "dessert", ja: "デザート" },
+                    { en: "tip", ja: "チップ" }, { en: "luggage", ja: "荷物" },
+                    { en: "ticket", ja: "切符・チケット" }, { en: "transfer", ja: "乗り換え" },
+                    { en: "flight", ja: "航空便" }, { en: "check-in", ja: "チェックイン" },
+                    { en: "schedule", ja: "予定" }, { en: "sightseeing", ja: "観光" },
+                    { en: "map", ja: "地図" }
+                ]
+            },
+            {
+                id: 'rpg',
+                icon: '⚔️',
+                badge: 'RPG',
+                badgeClass: 'bg-amber-500/25 text-amber-300 border-amber-400/50',
+                title: 'RPG・ファンタジー英語',
+                desc: '回復薬・迷宮・召喚など冒険心がうずく45語',
+                words: [
+                    { en: "sword", ja: "剣" }, { en: "shield", ja: "盾" },
+                    { en: "armor", ja: "鎧" }, { en: "potion", ja: "回復薬" },
+                    { en: "elixir", ja: "秘薬" }, { en: "dungeon", ja: "迷宮・ダンジョン" },
+                    { en: "guild", ja: "ギルド・組合" }, { en: "quest", ja: "依頼・冒険" },
+                    { en: "tavern", ja: "酒場" }, { en: "crystal", ja: "結晶" },
+                    { en: "artifact", ja: "遺物・秘宝" }, { en: "relic", ja: "聖遺物" },
+                    { en: "alchemy", ja: "錬金術" }, { en: "spell", ja: "呪文" },
+                    { en: "barrier", ja: "結界" }, { en: "curse", ja: "呪い" },
+                    { en: "poison", ja: "毒" }, { en: "revive", ja: "蘇生" },
+                    { en: "summon", ja: "召喚" }, { en: "phantom", ja: "幻影" },
+                    { en: "dragon", ja: "竜" }, { en: "knight", ja: "騎士" },
+                    { en: "paladin", ja: "聖騎士" }, { en: "rogue", ja: "盗賊" },
+                    { en: "sage", ja: "賢者" }, { en: "critical", ja: "会心・致命的" },
+                    { en: "dodge", ja: "回避" }, { en: "parry", ja: "受け流し" },
+                    { en: "forge", ja: "鍛造する" }, { en: "enchant", ja: "付与する" },
+                    { en: "loot", ja: "戦利品" }, { en: "treasure", ja: "宝物" },
+                    { en: "merchant", ja: "商人" }, { en: "sanctuary", ja: "聖域" },
+                    { en: "abyss", ja: "深淵" }, { en: "labyrinth", ja: "迷宮" },
+                    { en: "destiny", ja: "運命" }, { en: "prophecy", ja: "予言" },
+                    { en: "chronicle", ja: "年代記" }, { en: "oath", ja: "誓い" },
+                    { en: "triumph", ja: "勝利" }, { en: "blade", ja: "刃" },
+                    { en: "cloak", ja: "マント" }, { en: "shrine", ja: "祠・神殿" },
+                    { en: "boss", ja: "強敵・ボス" }
+                ]
+            },
+            {
+                id: 'ai_it',
+                icon: '🤖',
+                badge: 'AI・IT',
+                badgeClass: 'bg-fuchsia-500/25 text-fuchsia-300 border-fuchsia-400/40',
+                title: 'AI・IT用語（よく見るアレ）',
+                desc: 'プロンプト・トークン・デプロイなど実用45語',
+                words: [
+                    { en: "prompt", ja: "指示文" }, { en: "token", ja: "最小単位" },
+                    { en: "context", ja: "文脈" }, { en: "model", ja: "モデル" },
+                    { en: "code", ja: "コード・記述" }, { en: "bug", ja: "不具合" },
+                    { en: "debug", ja: "不具合の修正" }, { en: "browser", ja: "ブラウザ" },
+                    { en: "server", ja: "サーバー" }, { en: "cache", ja: "一時保存" },
+                    { en: "data", ja: "データ" }, { en: "input", ja: "入力" },
+                    { en: "output", ja: "出力" }, { en: "error", ja: "異常・エラー" },
+                    { en: "update", ja: "更新" }, { en: "deploy", ja: "公開・配置" },
+                    { en: "sync", ja: "同期" }, { en: "memory", ja: "記憶・メモリ" },
+                    { en: "filter", ja: "選別・絞り込み" }, { en: "query", ja: "問い合わせ" },
+                    { en: "generate", ja: "生成する" }, { en: "algorithm", ja: "計算手順" },
+                    { en: "cloud", ja: "クラウド" }, { en: "local", ja: "端末内" },
+                    { en: "script", ja: "実行文・台本" }, { en: "render", ja: "描画する" },
+                    { en: "quota", ja: "利用枠・上限" }, { en: "parameter", ja: "設定値・係数" },
+                    { en: "latency", ja: "遅延・待ち時間" }, { en: "inference", ja: "推論" },
+                    { en: "agent", ja: "自律実行役" }, { en: "canvas", ja: "作業画面" },
+                    { en: "layout", ja: "配置・設計" }, { en: "logic", ja: "論理・仕組み" },
+                    { en: "version", ja: "版・バージョン" }, { en: "backup", ja: "控え・保護" },
+                    { en: "export", ja: "書き出し" }, { en: "import", ja: "読み込み" },
+                    { en: "network", ja: "通信網" }, { en: "security", ja: "安全性" },
+                    { en: "session", ja: "接続区間" }, { en: "thread", ja: "会話枠" },
+                    { en: "stream", ja: "連続配信" }, { en: "default", ja: "初期設定" },
+                    { en: "trigger", ja: "きっかけ・起動" }
+                ]
+            },
+            {
+                id: 'mix',
+                icon: '🌈',
+                badge: 'ALL MIX',
+                badgeClass: 'bg-amber-400/25 text-amber-300 border-amber-300/50',
+                title: '全コースMIX',
+                desc: 'すべてのコースからランダム出題！',
+                isMix: true,
+                words: [] // Populated dynamically from all other packs
             }
-            return VOCAB_DB[diff] || VOCAB_DB.lv1;
+        ];
+
+        function getPackById(id) {
+            return WORD_PACKS.find(p => p.id === id) || WORD_PACKS[0];
+        }
+
+        function getPackWords(packId) {
+            const pack = getPackById(packId);
+            if (pack.isMix) {
+                return WORD_PACKS.filter(p => !p.isMix).flatMap(p => p.words);
+            }
+            return pack.words;
+        }
+
+        // Best score persistence in localStorage
+        const STORAGE_KEY = 'word_blast_best_scores_v1';
+        function loadBestScores() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+        function saveBestScore(packId, score) {
+            const scores = loadBestScores();
+            const prev = scores[packId] || 0;
+            if (score > prev) {
+                scores[packId] = score;
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+                } catch (e) {}
+                return true;
+            }
+            return false;
         }
 
         const SPEED_SECONDS = {
-            super_slow: 16,
-            slow: 11,
-            normal: 7.5
+            super_slow: 15,
+            slow: 10,
+            normal: 7
         };
 
         const SPAWN_BREATH_DELAY = 1.4;
@@ -594,7 +857,6 @@
          * 2. iOS SAFARI BULLETPROOF AUDIO & SPEECH ENGINE
          * ============================================================================
          */
-        // Global reference to prevent iOS/Chrome GC from cutting off utterance mid-speech
         window.__activeUtterance = null;
 
         class SoundEngine {
@@ -605,7 +867,6 @@
                 this.enVoice = null;
                 this.speakTimer = null;
                 this.scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
-
                 this.initVoices();
             }
 
@@ -615,7 +876,6 @@
                     try {
                         const voices = window.speechSynthesis.getVoices();
                         if (!voices || voices.length === 0) return;
-                        // Prefer en-US, then any en-* voice
                         this.enVoice =
                             voices.find(v => v.lang === 'en-US' && /samantha|alex|google|siri|allison|ava/i.test(v.name)) ||
                             voices.find(v => v.lang === 'en-US') ||
@@ -628,12 +888,7 @@
                 }
             }
 
-            /**
-             * Must be called synchronously inside a user gesture (e.g., Start button click)
-             * to unlock both Web Audio API and iOS Safari SpeechSynthesis.
-             */
             unlockAll() {
-                // 1. Unlock Web Audio API
                 try {
                     if (!this.ctx) {
                         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -644,20 +899,29 @@
                     }
                 } catch (e) {}
 
-                // 2. Unlock iOS Safari SpeechSynthesis with a silent dummy utterance
                 if ('speechSynthesis' in window) {
                     try {
                         const synth = window.speechSynthesis;
                         if (synth.paused) synth.resume();
                         const dummy = new SpeechSynthesisUtterance(' ');
                         dummy.lang = 'en-US';
-                        dummy.volume = 0; // Silent unlock
+                        dummy.volume = 0;
                         dummy.rate = 1;
                         if (this.enVoice) dummy.voice = this.enVoice;
                         window.__activeUtterance = dummy;
                         synth.speak(dummy);
                     } catch (e) {}
                 }
+            }
+
+            stopSpeech() {
+                clearTimeout(this.speakTimer);
+                if ('speechSynthesis' in window) {
+                    try {
+                        window.speechSynthesis.cancel();
+                    } catch (e) {}
+                }
+                window.__activeUtterance = null;
             }
 
             speak(word, force = false) {
@@ -675,12 +939,11 @@
                             if (synth.paused) synth.resume();
                             const utter = new SpeechSynthesisUtterance(word);
                             utter.lang = 'en-US';
-                            utter.rate = 0.85; // Clear & beginner-friendly
+                            utter.rate = 0.85;
                             utter.pitch = 1.0;
                             utter.volume = 1.0;
                             if (this.enVoice) utter.voice = this.enVoice;
 
-                            // Hold global reference to prevent GC cut-off bug
                             window.__activeUtterance = utter;
                             utter.onend = () => {
                                 if (window.__activeUtterance === utter) {
@@ -691,10 +954,9 @@
                         } catch (e) {}
                     };
 
-                    // iOS Safari bug workaround: only cancel if speaking/pending, then wait 80ms
                     if (synth.speaking || synth.pending) {
                         synth.cancel();
-                        this.speakTimer = setTimeout(doSpeak, 80);
+                        this.speakTimer = setTimeout(doSpeak, 65);
                     } else {
                         doSpeak();
                     }
@@ -712,7 +974,6 @@
                     const noteIdx = Math.min(combo - 1, this.scale.length - 1);
                     const baseFreq = this.scale[Math.max(0, noteIdx)];
 
-                    // Sub-bass punch
                     const subOsc = this.ctx.createOscillator();
                     const subGain = this.ctx.createGain();
                     subOsc.type = 'sine';
@@ -724,7 +985,6 @@
                     subOsc.start(now);
                     subOsc.stop(now + 0.15);
 
-                    // Pentatonic shimmering chord
                     const ratios = isGolden ? [1, 1.25, 1.5, 2, 2.5] : [1, 1.5, 2];
                     ratios.forEach((ratio, i) => {
                         const osc = this.ctx.createOscillator();
@@ -783,7 +1043,7 @@
 
         /**
          * ============================================================================
-         * 3. CANVAS DOPAMINE VFX ENGINE (Contained in 480px Shell)
+         * 3. CANVAS DOPAMINE VFX ENGINE
          * ============================================================================
          */
         const appShell = document.getElementById('app-shell');
@@ -890,19 +1150,13 @@
         function spawnPopup(x, y, text, subtext, color) {
             popups.push({
                 x: Math.max(85, Math.min(cw - 85, x)),
-                y,
-                text,
-                subtext,
-                color,
-                life: 1,
-                scale: 0.35
+                y, text, subtext, color, life: 1, scale: 0.35
             });
         }
 
         function renderCanvas(dt, isFever) {
             ctx.clearRect(0, 0, cw, ch);
 
-            // 1. Cyber Perspective Grid
             gridOffset = (gridOffset + dt * (isFever ? 105 : 32)) % 44;
             ctx.save();
             ctx.strokeStyle = isFever ? 'rgba(255, 0, 234, 0.22)' : 'rgba(0, 243, 255, 0.1)';
@@ -924,7 +1178,6 @@
             }
             ctx.restore();
 
-            // 2. Fever Aurora Glow
             if (isFever) {
                 const grad = ctx.createRadialGradient(cw / 2, ch * 0.38, 15, cw / 2, ch * 0.38, cw * 0.85);
                 grad.addColorStop(0, 'rgba(255, 0, 234, 0.18)');
@@ -934,20 +1187,15 @@
                 ctx.fillRect(0, 0, cw, ch);
             }
 
-            // 3. Ambient Sparks
             for (const s of bgSparks) {
                 s.y += s.vy * dt * (isFever ? 2.4 : 1);
-                if (s.y < -10) {
-                    s.y = ch + 10;
-                    s.x = Math.random() * cw;
-                }
+                if (s.y < -10) { s.y = ch + 10; s.x = Math.random() * cw; }
                 ctx.fillStyle = isFever ? `rgba(255, 215, 0, ${s.alpha})` : `rgba(0, 243, 255, ${s.alpha})`;
                 ctx.beginPath();
                 ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
                 ctx.fill();
             }
 
-            // 4. Lasers
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             for (let i = lasers.length - 1; i >= 0; i--) {
@@ -972,7 +1220,6 @@
                 ctx.stroke();
             }
 
-            // 5. Shockwaves
             for (let i = shockwaves.length - 1; i >= 0; i--) {
                 const sw = shockwaves[i];
                 sw.life -= dt * 2.9;
@@ -987,7 +1234,6 @@
                 ctx.stroke();
             }
 
-            // 6. Particles
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
                 p.life -= dt * p.decay;
@@ -1005,20 +1251,13 @@
                 ctx.save();
                 ctx.translate(p.x, p.y);
                 ctx.rotate(p.rot);
-                if (p.shape === 'star') {
-                    drawStar(ctx, 0, 0, p.size * 1.2);
-                } else if (p.shape === 'shard') {
-                    ctx.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8);
-                } else {
-                    ctx.beginPath();
-                    ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
-                    ctx.fill();
-                }
+                if (p.shape === 'star') drawStar(ctx, 0, 0, p.size * 1.2);
+                else if (p.shape === 'shard') ctx.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8);
+                else { ctx.beginPath(); ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2); ctx.fill(); }
                 ctx.restore();
             }
             ctx.restore();
 
-            // 7. Kinetic Popups
             ctx.save();
             ctx.textAlign = 'center';
             for (let i = popups.length - 1; i >= 0; i--) {
@@ -1053,7 +1292,7 @@
 
         /**
          * ============================================================================
-         * 4. CORE GAME STATE & LOOP
+         * 4. UI REFERENCES & GAME STATE
          * ============================================================================
          */
         const els = {
@@ -1076,40 +1315,73 @@
             btnSound: document.getElementById('btn-sound'),
             iconSound: document.getElementById('icon-sound'),
             labelSound: document.getElementById('label-sound'),
+            btnPause: document.getElementById('btn-pause'),
             btnQuit: document.getElementById('btn-quit'),
-            quitModal: document.getElementById('quit-modal'),
-            btnQuitCancel: document.getElementById('btn-quit-cancel'),
-            btnQuitConfirm: document.getElementById('btn-quit-confirm'),
-            startScreen: document.getElementById('start-screen'),
-            gameoverScreen: document.getElementById('gameover-screen'),
-            diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
+
+            // Screens & Modals
+            courseScreen: document.getElementById('course-screen'),
+            courseList: document.getElementById('course-list'),
+            setupScreen: document.getElementById('setup-screen'),
+            btnBackCourses: document.getElementById('btn-back-courses'),
+            setupIcon: document.getElementById('setup-icon'),
+            setupBadge: document.getElementById('setup-badge'),
+            setupWordCount: document.getElementById('setup-word-count'),
+            setupTitle: document.getElementById('setup-title'),
+            setupDesc: document.getElementById('setup-desc'),
+            setupBestScore: document.getElementById('setup-best-score'),
+            btnOpenPreview: document.getElementById('btn-open-preview'),
             speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
             toggleEndless: document.getElementById('toggle-endless'),
+            setupToggleVoice: document.getElementById('setup-toggle-voice'),
+            setupVoiceIcon: document.getElementById('setup-voice-icon'),
+            setupVoiceLabel: document.getElementById('setup-voice-label'),
+            setupToggleSe: document.getElementById('setup-toggle-se'),
+            setupSeIcon: document.getElementById('setup-se-icon'),
+            setupSeLabel: document.getElementById('setup-se-label'),
             btnStart: document.getElementById('btn-start'),
-            btnRetry: document.getElementById('btn-retry'),
-            btnMenu: document.getElementById('btn-menu'),
+
+            previewModal: document.getElementById('preview-modal'),
+            previewModalSubtitle: document.getElementById('preview-modal-subtitle'),
+            previewWordList: document.getElementById('preview-word-list'),
+            btnClosePreview: document.getElementById('btn-close-preview'),
+
+            pauseModal: document.getElementById('pause-modal'),
+            btnPauseResume: document.getElementById('btn-pause-resume'),
+            btnPauseRestart: document.getElementById('btn-pause-restart'),
+            btnPauseMenu: document.getElementById('btn-pause-menu'),
+
+            quitModal: document.getElementById('quit-modal'),
+            btnQuitResume: document.getElementById('btn-quit-resume'),
+            btnQuitTitle: document.getElementById('btn-quit-title'),
+
+            gameoverScreen: document.getElementById('gameover-screen'),
             resSubtitle: document.getElementById('res-subtitle'),
+            resNewRecord: document.getElementById('res-new-record'),
             resTitle: document.getElementById('res-title'),
             resScore: document.getElementById('res-score'),
             resCombo: document.getElementById('res-combo'),
-            resCorrect: document.getElementById('res-correct'),
+            resAccuracy: document.getElementById('res-accuracy'),
             resMissedCount: document.getElementById('res-missed-count'),
-            missedList: document.getElementById('missed-list')
+            missedList: document.getElementById('missed-list'),
+            btnRetry: document.getElementById('btn-retry'),
+            btnMenu: document.getElementById('btn-menu')
         };
 
         let hintTimer = null;
+        let gameOverTimer = null;
 
         let state = {
             running: false,
             paused: false,
-            difficulty: 'lv1',
+            selectedPackId: 'lv1',
             speedMode: 'super_slow',
             endless: true,
             score: 0,
             combo: 0,
             maxCombo: 0,
-            lives: 5,
+            lives: 3,
             correctCount: 0,
+            totalAttempts: 0,
             isFever: false,
             currentWord: null,
             lastWordEn: null,
@@ -1121,6 +1393,142 @@
             shakeIntensity: 0
         };
 
+        /**
+         * ============================================================================
+         * 5. COURSE SELECTION & PRE-PLAY SETUP RENDERING
+         * ============================================================================
+         */
+        function syncSoundButtonsUI() {
+            // In-game bottom bar
+            els.iconVoice.textContent = audio.voiceEnabled ? '🗣️' : '🤫';
+            els.labelVoice.textContent = audio.voiceEnabled ? '声 ON' : '声 OFF';
+            els.btnVoice.classList.toggle('opacity-45', !audio.voiceEnabled);
+
+            els.iconSound.textContent = audio.seEnabled ? '🎵' : '🔇';
+            els.labelSound.textContent = audio.seEnabled ? 'SE ON' : 'SE OFF';
+            els.btnSound.classList.toggle('opacity-45', !audio.seEnabled);
+
+            // Setup screen toggles
+            els.setupVoiceIcon.textContent = audio.voiceEnabled ? '🗣️' : '🤫';
+            els.setupVoiceLabel.textContent = audio.voiceEnabled ? '読み上げ ON' : '読み上げ OFF';
+            els.setupToggleVoice.classList.toggle('opacity-50', !audio.voiceEnabled);
+
+            els.setupSeIcon.textContent = audio.seEnabled ? '🎵' : '🔇';
+            els.setupSeLabel.textContent = audio.seEnabled ? '効果音 ON' : '効果音 OFF';
+            els.setupToggleSe.classList.toggle('opacity-50', !audio.seEnabled);
+        }
+
+        function renderCourseList() {
+            const bestScores = loadBestScores();
+            els.courseList.innerHTML = '';
+
+            WORD_PACKS.forEach(pack => {
+                const count = getPackWords(pack.id).length;
+                const best = bestScores[pack.id] || 0;
+
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'course-card w-full rounded-2xl p-3.5 text-left flex items-center gap-3.5 shadow-lg';
+                card.innerHTML = `
+                    <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-2xl shrink-0">
+                        ${pack.icon}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-cyber font-black border ${pack.badgeClass}">${pack.badge}</span>
+                            <span class="text-[11px] font-bold text-slate-400">${count}語</span>
+                        </div>
+                        <div class="text-sm sm:text-base font-black text-white truncate">${pack.title}</div>
+                        <div class="text-[11px] text-slate-400 truncate mt-0.5">${pack.desc}</div>
+                    </div>
+                    <div class="text-right shrink-0 pl-1">
+                        <div class="text-[9px] font-cyber text-slate-400">BEST</div>
+                        <div class="text-sm font-cyber font-black ${best > 0 ? 'text-amber-300' : 'text-slate-600'}">${best.toLocaleString()}</div>
+                        <div class="text-cyan-400 text-xs font-bold mt-0.5">選ぶ ›</div>
+                    </div>
+                `;
+                card.addEventListener('click', () => openSetupScreen(pack.id));
+                els.courseList.appendChild(card);
+            });
+        }
+
+        function openSetupScreen(packId) {
+            state.selectedPackId = packId;
+            const pack = getPackById(packId);
+            const words = getPackWords(packId);
+            const bestScores = loadBestScores();
+
+            els.setupIcon.textContent = pack.icon;
+            els.setupBadge.textContent = pack.badge;
+            els.setupBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-cyber font-black border ${pack.badgeClass}`;
+            els.setupWordCount.textContent = `${words.length}語`;
+            els.setupTitle.textContent = pack.title;
+            els.setupDesc.textContent = pack.desc;
+            els.setupBestScore.textContent = (bestScores[packId] || 0).toLocaleString();
+
+            syncSoundButtonsUI();
+            els.courseScreen.classList.add('hidden');
+            els.setupScreen.classList.remove('hidden');
+        }
+
+        function openWordPreviewModal() {
+            audio.unlockAll();
+            const pack = getPackById(state.selectedPackId);
+            const words = getPackWords(state.selectedPackId);
+            els.previewModalSubtitle.textContent = `${pack.title}（全${words.length}語・タップで発音）`;
+            els.previewWordList.innerHTML = '';
+
+            words.forEach(item => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/5 active:bg-cyan-500/25 border border-white/10 text-left transition';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-xs shrink-0">🔊</span>
+                        <span class="font-cyber font-bold text-cyan-300 text-sm sm:text-base">${item.en}</span>
+                    </div>
+                    <span class="font-bold text-white text-sm">${item.ja}</span>
+                `;
+                row.addEventListener('click', () => {
+                    audio.speak(item.en, true);
+                });
+                els.previewWordList.appendChild(row);
+            });
+
+            els.previewModal.classList.remove('hidden');
+        }
+
+        function returnToCourseScreen() {
+            state.running = false;
+            state.paused = false;
+            clearTimeout(hintTimer);
+            clearTimeout(gameOverTimer);
+            audio.stopSpeech();
+
+            if (state.currentWord) {
+                state.currentWord.el.remove();
+                state.currentWord = null;
+            }
+            els.wordsLayer.innerHTML = '';
+            document.body.classList.remove('fever-active');
+            els.hudFeverBadge.classList.add('hidden');
+            els.hintToast.style.opacity = '0';
+
+            els.pauseModal.classList.add('hidden');
+            els.quitModal.classList.add('hidden');
+            els.gameoverScreen.classList.add('hidden');
+            els.setupScreen.classList.add('hidden');
+            els.previewModal.classList.add('hidden');
+
+            renderCourseList();
+            els.courseScreen.classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 6. CORE GAMEPLAY LOGIC
+         * ============================================================================
+         */
         function triggerShake(intensity = 8, duration = 0.16) {
             state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
             state.shakeTime = Math.max(state.shakeTime, duration);
@@ -1129,31 +1537,27 @@
         function triggerFlash(color, opacity = 0.22) {
             els.flashOverlay.style.backgroundColor = color;
             els.flashOverlay.style.opacity = opacity;
-            setTimeout(() => {
-                els.flashOverlay.style.opacity = 0;
-            }, 95);
+            setTimeout(() => { els.flashOverlay.style.opacity = 0; }, 95);
         }
 
         function showHintToast(en, ja) {
             els.hintToastText.textContent = `${en} ＝ ${ja}`;
             els.hintToast.style.opacity = '1';
             clearTimeout(hintTimer);
-            hintTimer = setTimeout(() => {
-                els.hintToast.style.opacity = '0';
-            }, 1800);
+            hintTimer = setTimeout(() => { els.hintToast.style.opacity = '0'; }, 1800);
         }
 
         function renderLives() {
             els.hudLives.innerHTML = '';
             if (state.endless) {
-                els.hudLives.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold">∞ 無限</span>`;
+                els.hudLives.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold">♾️ 無限</span>`;
                 return;
             }
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 3; i++) {
                 const span = document.createElement('span');
                 span.className = i < state.lives
-                    ? 'drop-shadow-[0_0_6px_rgba(255,59,107,0.85)]'
-                    : 'opacity-20 grayscale';
+                    ? 'drop-shadow-[0_0_6px_rgba(255,59,107,0.85)] text-base'
+                    : 'opacity-20 grayscale text-base';
                 span.textContent = '❤️';
                 els.hudLives.appendChild(span);
             }
@@ -1199,7 +1603,7 @@
         }
 
         function generateChoices(targetWord) {
-            const pool = getActivePool(state.difficulty);
+            const pool = getPackWords(state.selectedPackId);
             const distractors = [];
             const used = new Set([targetWord.ja]);
 
@@ -1223,7 +1627,13 @@
 
             state.choices = options;
             els.choiceBtns.forEach((btn, idx) => {
-                btn.querySelector('.choice-text').textContent = options[idx].text;
+                const label = options[idx].text;
+                const span = btn.querySelector('.choice-text');
+                span.textContent = label;
+                // Slightly scale font down for longer IT/Kanji labels so they always fit cleanly
+                span.className = label.length >= 7
+                    ? 'choice-text text-sm sm:text-base font-black text-white tracking-tight leading-snug'
+                    : 'choice-text text-lg sm:text-xl font-black text-white tracking-wide leading-snug';
                 btn.classList.remove('wrong-shake', 'correct-flash', 'opacity-50');
                 btn.disabled = false;
             });
@@ -1231,7 +1641,7 @@
 
         function spawnNextWord() {
             const rect = els.playfield.getBoundingClientRect();
-            const pool = getActivePool(state.difficulty);
+            const pool = getPackWords(state.selectedPackId);
             const candidates = pool.filter(w => w.en !== state.lastWordEn);
             const wordData = candidates[Math.floor(Math.random() * candidates.length)];
             state.lastWordEn = wordData.en;
@@ -1240,7 +1650,7 @@
             const margin = Math.min(95, rect.width * 0.24);
             const x = margin + Math.random() * Math.max(10, rect.width - margin * 2);
 
-            const fallDuration = SPEED_SECONDS[state.speedMode] || 16;
+            const fallDuration = SPEED_SECONDS[state.speedMode] || 15;
             const travelDistance = Math.max(200, rect.height - 28);
             const speed = travelDistance / fallDuration;
 
@@ -1253,17 +1663,16 @@
                 <span class="lock-bracket lb-br"></span>
                 <div class="flex items-center gap-2">
                     <span class="text-base opacity-85">🔊</span>
-                    <span class="word-text text-2xl font-cyber font-black tracking-wide text-white">${wordData.en}</span>
+                    <span class="word-text text-xl sm:text-2xl font-cyber font-black tracking-wide text-white">${wordData.en}</span>
                     ${isGolden ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-[11px] font-black text-amber-300">x3</span>' : ''}
                 </div>
             `;
             el.style.left = `${x}px`;
             el.style.top = `22px`;
 
-            // Tapping the falling card replays pronunciation
             el.addEventListener('pointerdown', (e) => {
                 e.stopPropagation();
-                audio.speak(wordData.en, true);
+                if (!state.paused) audio.speak(wordData.en, true);
             });
 
             els.wordsLayer.innerHTML = '';
@@ -1272,11 +1681,7 @@
             state.currentWord = {
                 en: wordData.en,
                 ja: wordData.ja,
-                x,
-                y: 22,
-                speed,
-                isGolden,
-                el
+                x, y: 22, speed, isGolden, el
             };
 
             generateChoices(state.currentWord);
@@ -1305,6 +1710,7 @@
 
             const btn = els.choiceBtns[idx];
             const target = state.currentWord;
+            state.totalAttempts++;
 
             if (choice.correct) {
                 state.correctCount++;
@@ -1358,6 +1764,7 @@
             const w = state.currentWord;
             if (!w) return;
 
+            state.totalAttempts++;
             const wPos = getShellRelativeCenter(w.el);
             spawnSoftMissEffect(wPos.x, wPos.y);
             showHintToast(w.en, w.ja);
@@ -1378,21 +1785,24 @@
             updateHUD(false);
 
             if (!state.endless && state.lives <= 0) {
-                setTimeout(() => endGame(false), 650);
+                gameOverTimer = setTimeout(() => endGame(false), 650);
             } else {
                 state.nextSpawnDelay = SPAWN_BREATH_DELAY + 0.35;
             }
         }
 
         function startGame() {
-            // Synchronously unlock Web Audio + iOS Safari SpeechSynthesis on user tap
             audio.unlockAll();
+            clearTimeout(hintTimer);
+            clearTimeout(gameOverTimer);
 
             els.wordsLayer.innerHTML = '';
             document.body.classList.remove('fever-active');
             els.hudFeverBadge.classList.add('hidden');
             els.hintToast.style.opacity = '0';
+            els.pauseModal.classList.add('hidden');
             els.quitModal.classList.add('hidden');
+            els.previewModal.classList.add('hidden');
 
             state = {
                 ...state,
@@ -1402,8 +1812,9 @@
                 score: 0,
                 combo: 0,
                 maxCombo: 0,
-                lives: 5,
+                lives: 3,
                 correctCount: 0,
+                totalAttempts: 0,
                 isFever: false,
                 currentWord: null,
                 lastWordEn: null,
@@ -1415,8 +1826,10 @@
                 shakeIntensity: 0
             };
 
-            els.startScreen.classList.add('hidden');
+            els.courseScreen.classList.add('hidden');
+            els.setupScreen.classList.add('hidden');
             els.gameoverScreen.classList.add('hidden');
+            syncSoundButtonsUI();
             clearChoicesUI();
             updateHUD(false);
         }
@@ -1424,6 +1837,8 @@
         function endGame(earlyFinish = false) {
             state.running = false;
             state.paused = false;
+            audio.stopSpeech();
+            els.pauseModal.classList.add('hidden');
             els.quitModal.classList.add('hidden');
 
             if (state.currentWord) {
@@ -1433,11 +1848,17 @@
             document.body.classList.remove('fever-active');
             els.hudFeverBadge.classList.add('hidden');
 
+            const isNewRecord = state.score > 0 && saveBestScore(state.selectedPackId, state.score);
+            const accuracy = state.totalAttempts > 0
+                ? Math.round((state.correctCount / state.totalAttempts) * 100)
+                : 0;
+
             els.resSubtitle.textContent = earlyFinish ? 'おつかれさま！' : 'NICE TRY!';
             els.resTitle.textContent = earlyFinish ? 'RESULT' : 'GAME OVER';
+            els.resNewRecord.classList.toggle('hidden', !isNewRecord);
             els.resScore.textContent = state.score.toLocaleString();
             els.resCombo.textContent = state.maxCombo;
-            els.resCorrect.textContent = state.correctCount;
+            els.resAccuracy.textContent = `${accuracy}%`;
 
             els.resMissedCount.textContent = `${state.missedWords.length}語`;
             els.missedList.innerHTML = '';
@@ -1468,7 +1889,7 @@
 
         /**
          * ============================================================================
-         * 5. MAIN 60FPS GAME LOOP
+         * 7. MAIN 60FPS GAME LOOP
          * ============================================================================
          */
         let lastTime = performance.now();
@@ -1477,14 +1898,14 @@
             const rawDt = Math.min((now - lastTime) / 1000, 0.05);
             lastTime = now;
 
-            if (state.shakeTime > 0) {
+            if (state.shakeTime > 0 && !state.paused) {
                 state.shakeTime -= rawDt;
                 const dx = (Math.random() - 0.5) * 2 * state.shakeIntensity;
                 const dy = (Math.random() - 0.5) * 2 * state.shakeIntensity;
                 els.wrapper.style.transform = `translate(${dx}px, ${dy}px)`;
             } else {
                 els.wrapper.style.transform = 'translate(0, 0)';
-                state.shakeIntensity = 0;
+                if (!state.paused) state.shakeIntensity = 0;
             }
 
             renderCanvas(rawDt, state.isFever);
@@ -1519,7 +1940,7 @@
 
         /**
          * ============================================================================
-         * 6. EVENT LISTENERS
+         * 8. EVENT LISTENERS
          * ============================================================================
          */
         els.choiceBtns.forEach((btn, idx) => {
@@ -1531,52 +1952,83 @@
 
         els.btnReplayVoice.addEventListener('pointerdown', (e) => {
             e.preventDefault();
-            if (state.currentWord) {
+            if (state.currentWord && !state.paused) {
                 audio.speak(state.currentWord.en, true);
             }
         });
 
-        // Bottom Bar Controls
-        els.btnVoice.addEventListener('click', () => {
+        // Sound Toggles (Synced between Setup & Gameplay)
+        function toggleVoice() {
             audio.voiceEnabled = !audio.voiceEnabled;
-            els.iconVoice.textContent = audio.voiceEnabled ? '🗣️' : '🤫';
-            els.labelVoice.textContent = audio.voiceEnabled ? '声 ON' : '声 OFF';
-            els.btnVoice.classList.toggle('opacity-45', !audio.voiceEnabled);
-        });
-
-        els.btnSound.addEventListener('click', () => {
+            syncSoundButtonsUI();
+        }
+        function toggleSe() {
             audio.seEnabled = !audio.seEnabled;
-            els.iconSound.textContent = audio.seEnabled ? '🎵' : '🔇';
-            els.labelSound.textContent = audio.seEnabled ? 'SE ON' : 'SE OFF';
-            els.btnSound.classList.toggle('opacity-45', !audio.seEnabled);
+            syncSoundButtonsUI();
+        }
+
+        els.btnVoice.addEventListener('click', toggleVoice);
+        els.btnSound.addEventListener('click', toggleSe);
+        els.setupToggleVoice.addEventListener('click', toggleVoice);
+        els.setupToggleSe.addEventListener('click', toggleSe);
+
+        // Pause Button & Modal
+        function openPauseModal() {
+            if (!state.running || state.paused) return;
+            state.paused = true;
+            audio.stopSpeech();
+            els.pauseModal.classList.remove('hidden');
+        }
+
+        function closePauseModal() {
+            if (!state.paused) return;
+            els.pauseModal.classList.add('hidden');
+            lastTime = performance.now();
+            state.paused = false;
+        }
+
+        els.btnPause.addEventListener('click', openPauseModal);
+        els.btnPauseResume.addEventListener('click', closePauseModal);
+        els.btnPauseRestart.addEventListener('click', () => {
+            els.pauseModal.classList.add('hidden');
+            startGame();
+        });
+        els.btnPauseMenu.addEventListener('click', () => {
+            if (state.score > 0) saveBestScore(state.selectedPackId, state.score);
+            returnToCourseScreen();
         });
 
+        // Quit Button & Custom Modal (Fixed z-50, pauses immediately)
         els.btnQuit.addEventListener('click', () => {
             if (!state.running) return;
             state.paused = true;
+            audio.stopSpeech();
             els.quitModal.classList.remove('hidden');
         });
 
-        els.btnQuitCancel.addEventListener('click', () => {
+        els.btnQuitResume.addEventListener('click', () => {
             els.quitModal.classList.add('hidden');
+            lastTime = performance.now();
             state.paused = false;
         });
 
-        els.btnQuitConfirm.addEventListener('click', () => {
-            endGame(true);
+        els.btnQuitTitle.addEventListener('click', () => {
+            // Save best score if any before returning to course selection
+            if (state.score > 0) saveBestScore(state.selectedPackId, state.score);
+            returnToCourseScreen();
         });
 
-        // Level Selector
-        els.diffBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                state.difficulty = btn.dataset.diff;
-                els.diffBtns.forEach(b => {
-                    b.classList.remove('selected', 'border-cyan-400', 'bg-cyan-500/25', 'text-white', 'shadow-[0_0_12px_rgba(0,243,255,0.4)]');
-                    b.classList.add('border-white/15', 'bg-white/5', 'text-slate-200');
-                });
-                btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-200');
-                btn.classList.add('selected', 'border-cyan-400', 'bg-cyan-500/25', 'text-white', 'shadow-[0_0_12px_rgba(0,243,255,0.4)]');
-            });
+        // Setup Screen Navigation
+        els.btnBackCourses.addEventListener('click', () => {
+            els.setupScreen.classList.add('hidden');
+            renderCourseList();
+            els.courseScreen.classList.remove('hidden');
+        });
+
+        els.btnOpenPreview.addEventListener('click', openWordPreviewModal);
+        els.btnClosePreview.addEventListener('click', () => {
+            audio.stopSpeech();
+            els.previewModal.classList.add('hidden');
         });
 
         // Speed Selector
@@ -1594,14 +2046,25 @@
 
         els.btnStart.addEventListener('click', startGame);
         els.btnRetry.addEventListener('click', startGame);
-        els.btnMenu.addEventListener('click', () => {
-            els.gameoverScreen.classList.add('hidden');
-            els.startScreen.classList.remove('hidden');
-        });
+        els.btnMenu.addEventListener('click', returnToCourseScreen);
 
-        // Keyboard shortcuts for PC play
+        // PC Keyboard Shortcuts
         window.addEventListener('keydown', (e) => {
-            if (!state.running || state.paused) return;
+            if (!state.running) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                if (!els.quitModal.classList.contains('hidden')) {
+                    els.quitModal.classList.add('hidden');
+                    lastTime = performance.now();
+                    state.paused = false;
+                } else if (state.paused) {
+                    closePauseModal();
+                } else {
+                    openPauseModal();
+                }
+                return;
+            }
+            if (state.paused) return;
             if (e.key >= '1' && e.key <= '4') {
                 const idx = parseInt(e.key, 10) - 1;
                 const btn = els.choiceBtns[idx];
@@ -1618,6 +2081,8 @@
 
         window.onload = function () {
             resizeCanvas();
+            renderCourseList();
+            syncSoundButtonsUI();
             renderLives();
             requestAnimationFrame(gameLoop);
         };
