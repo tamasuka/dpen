@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WORD BLAST // まったりドパガキ英単語</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-void: #070714;
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff00ea;
+            --neon-lime: #39ff14;
+            --neon-gold: #ffd700;
+            --neon-red: #ff3b6b;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-void);
+            color: #ffffff;
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: manipulation;
+        }
+
+        .font-cyber {
+            font-family: 'Orbitron', 'M PLUS Rounded 1c', sans-serif;
+        }
+
+        /* 60FPS FX Canvas */
+        #fx-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Screen Flash Overlay */
+        #flash-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.12s ease-out;
+        }
+
+        /* FEVER Rainbow Border Glow */
+        #fever-frame {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            box-shadow: inset 0 0 0 0px rgba(255, 0, 234, 0);
+            transition: box-shadow 0.35s ease;
+        }
+
+        body.fever-active #fever-frame {
+            animation: feverRainbow 1.2s infinite linear;
+        }
+
+        @keyframes feverRainbow {
+            0%   { box-shadow: inset 0 0 42px 6px rgba(255, 0, 234, 0.8), inset 0 0 85px 12px rgba(0, 243, 255, 0.45); }
+            33%  { box-shadow: inset 0 0 48px 8px rgba(0, 243, 255, 0.85), inset 0 0 95px 14px rgba(57, 255, 20, 0.45); }
+            66%  { box-shadow: inset 0 0 48px 8px rgba(255, 215, 0, 0.85), inset 0 0 95px 14px rgba(255, 0, 234, 0.45); }
+            100% { box-shadow: inset 0 0 42px 6px rgba(255, 0, 234, 0.8), inset 0 0 85px 12px rgba(0, 243, 255, 0.45); }
+        }
+
+        /* Falling Word Card (Tappable to replay voice) */
+        .word-card {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            padding: 0.75rem 1.6rem;
+            border-radius: 9999px;
+            background: rgba(12, 18, 42, 0.92);
+            border: 2.5px solid var(--neon-cyan);
+            box-shadow: 0 0 24px rgba(0, 243, 255, 0.55), inset 0 0 14px rgba(0, 243, 255, 0.22);
+            backdrop-filter: blur(8px);
+            white-space: nowrap;
+            cursor: pointer;
+            pointer-events: auto;
+            z-index: 15;
+            will-change: top, left, transform;
+            transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+        }
+
+        .word-card:active {
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+
+        .word-card.golden {
+            border-color: var(--neon-gold);
+            background: rgba(48, 34, 6, 0.94);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.85), inset 0 0 18px rgba(255, 215, 0, 0.35);
+        }
+
+        .word-card.golden .word-text {
+            color: #fff3b0;
+            text-shadow: 0 0 12px var(--neon-gold);
+        }
+
+        .word-card.danger {
+            border-color: var(--neon-red);
+            box-shadow: 0 0 28px rgba(255, 59, 107, 0.9);
+            animation: cardDangerPulse 0.35s infinite alternate;
+        }
+
+        @keyframes cardDangerPulse {
+            from { transform: translate(-50%, -50%) scale(1.0); }
+            to   { transform: translate(-50%, -50%) scale(1.07); }
+        }
+
+        /* Lock-on Brackets */
+        .lock-bracket {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-color: var(--neon-magenta);
+            border-style: solid;
+            pointer-events: none;
+            animation: bracketPulse 0.9s infinite alternate ease-in-out;
+        }
+
+        .lb-tl { top: -8px; left: -8px; border-width: 3px 0 0 3px; border-radius: 5px 0 0 0; }
+        .lb-tr { top: -8px; right: -8px; border-width: 3px 3px 0 0; border-radius: 0 5px 0 0; }
+        .lb-bl { bottom: -8px; left: -8px; border-width: 0 0 3px 3px; border-radius: 0 0 0 5px; }
+        .lb-br { bottom: -8px; right: -8px; border-width: 0 3px 3px 0; border-radius: 0 0 5px 0; }
+
+        @keyframes bracketPulse {
+            0%   { transform: scale(1); border-color: var(--neon-magenta); }
+            100% { transform: scale(1.16); border-color: var(--neon-cyan); }
+        }
+
+        /* Tactile 2x2 Choice Buttons */
+        .choice-btn {
+            position: relative;
+            background: linear-gradient(145deg, rgba(22, 30, 62, 0.94), rgba(11, 16, 36, 0.98));
+            border: 2px solid rgba(0, 243, 255, 0.38);
+            box-shadow: 0 6px 0 rgba(0, 140, 185, 0.45), 0 0 18px rgba(0, 243, 255, 0.14);
+            transition: transform 0.06s ease, box-shadow 0.06s ease, border-color 0.12s ease, background 0.12s ease;
+            overflow: hidden;
+        }
+
+        .choice-btn:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 6px 0 rgba(0, 200, 255, 0.65), 0 0 24px rgba(0, 243, 255, 0.35);
+        }
+
+        .choice-btn:active, .choice-btn.pressed {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 200, 255, 0.5), 0 0 12px rgba(0, 243, 255, 0.4);
+        }
+
+        .choice-btn.wrong-shake {
+            border-color: var(--neon-red) !important;
+            background: linear-gradient(145deg, rgba(72, 16, 34, 0.95), rgba(38, 8, 20, 0.98)) !important;
+            animation: btnShake 0.28s ease-in-out;
+        }
+
+        .choice-btn.correct-flash {
+            border-color: var(--neon-lime) !important;
+            background: linear-gradient(145deg, rgba(16, 82, 40, 0.96), rgba(8, 44, 22, 0.98)) !important;
+            box-shadow: 0 0 32px rgba(57, 255, 20, 0.85) !important;
+        }
+
+        @keyframes btnShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+
+        /* Combo Pop Animation */
+        @keyframes comboPop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.45); }
+            100% { transform: scale(1); }
+        }
+        .combo-pop {
+            animation: comboPop 0.22s ease-out;
+        }
+
+        /* Danger Line */
+        .danger-line {
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(255, 59, 107, 0.85) 0px,
+                rgba(255, 59, 107, 0.85) 18px,
+                transparent 18px,
+                transparent 30px
+            );
+            box-shadow: 0 0 14px rgba(255, 59, 107, 0.75);
+            animation: dangerScroll 1.6s linear infinite;
+        }
+
+        @keyframes dangerScroll {
+            from { background-position: 0 0; }
+            to   { background-position: 30px 0; }
+        }
+
+        /* Neon Text Glows */
+        .glow-cyan { text-shadow: 0 0 12px rgba(0, 243, 255, 0.85), 0 0 24px rgba(0, 243, 255, 0.4); }
+        .glow-magenta { text-shadow: 0 0 12px rgba(255, 0, 234, 0.85), 0 0 24px rgba(255, 0, 234, 0.45); }
+        .glow-gold { text-shadow: 0 0 14px rgba(255, 215, 0, 0.9), 0 0 28px rgba(255, 165, 0, 0.5); }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 99px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 243, 255, 0.45); border-radius: 99px; }
+    </style>
+</head>
+<body class="flex flex-col justify-between relative">
+
+    <!-- 60FPS Visual FX Canvas -->
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- FEVER Border Glow & Screen Flash -->
+    <div id="fever-frame"></div>
+    <div id="flash-overlay"></div>
+
+    <!-- Main Game Wrapper (Shakes on hit) -->
+    <div id="game-wrapper" class="relative z-10 flex flex-col w-full h-full max-w-3xl mx-auto">
+
+        <!-- TOP HUD -->
+        <header class="flex items-center justify-between px-3 py-2 sm:px-5 sm:py-3 bg-[#0a0d22]/85 backdrop-blur-md border-b border-cyan-500/25 shrink-0">
+            <!-- Score & Combo -->
+            <div class="flex items-center gap-3 sm:gap-5">
+                <div>
+                    <div class="text-[10px] sm:text-xs font-cyber tracking-widest text-cyan-400/80">SCORE</div>
+                    <div id="hud-score" class="text-lg sm:text-2xl font-cyber font-black text-white glow-cyan leading-none">0</div>
+                </div>
+                <div class="h-7 w-px bg-white/10"></div>
+                <div>
+                    <div class="text-[10px] sm:text-xs font-cyber tracking-widest text-fuchsia-400/80">COMBO</div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span id="hud-combo" class="text-lg sm:text-2xl font-cyber font-black text-fuchsia-400 glow-magenta leading-none inline-block">0</span>
+                        <span id="hud-fever-badge" class="hidden px-1.5 py-0.5 text-[10px] font-cyber font-black bg-gradient-to-r from-fuchsia-500 via-amber-300 to-cyan-400 text-black rounded-md animate-pulse">FEVER x2</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lives & Controls -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Lives Display -->
+                <div id="hud-lives" class="flex items-center gap-0.5 mr-1 text-sm sm:text-base" aria-label="Lives"></div>
+
+                <!-- Voice Toggle (Default ON) -->
+                <button id="btn-voice" title="英単語の音声読み上げ (ON/OFF)" class="px-2 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-xs font-bold flex items-center gap-1 transition">
+                    <span id="icon-voice">🗣️</span>
+                    <span class="hidden sm:inline text-[11px] text-cyan-200" id="label-voice">VOICE ON</span>
+                </button>
+
+                <!-- SE Toggle (Default ON) -->
+                <button id="btn-sound" title="効果音 (ON/OFF)" class="px-2 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-xs font-bold flex items-center gap-1 transition">
+                    <span id="icon-sound">🔊</span>
+                    <span class="hidden sm:inline text-[11px] text-cyan-200" id="label-sound">SE ON</span>
+                </button>
+
+                <!-- Finish Early Button -->
+                <button id="btn-finish" title="ゲームを終わって結果を見る" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/20 text-[11px] sm:text-xs font-bold text-slate-200 transition">
+                    おわる
+                </button>
+            </div>
+        </header>
+
+        <!-- FEVER Progress Bar (5 Combo to Fever!) -->
+        <div class="w-full h-1.5 bg-slate-900/90 overflow-hidden shrink-0">
+            <div id="fever-bar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-amber-300 transition-all duration-200"></div>
+        </div>
+
+        <!-- PLAYFIELD (Single Falling Word Area) -->
+        <main id="playfield" class="relative flex-1 w-full overflow-hidden">
+            <!-- Active Word Card Container -->
+            <div id="words-layer" class="absolute inset-0 pointer-events-none"></div>
+
+            <!-- Gentle Hint Toast (Shown on miss) -->
+            <div id="hint-toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-4 left-1/2 -translate-x-1/2 z-25 px-4 py-2 rounded-2xl bg-[#161c3d]/95 border-2 border-amber-400/70 shadow-[0_0_24px_rgba(255,215,0,0.35)] text-center whitespace-nowrap">
+                <span id="hint-toast-text" class="text-sm sm:text-base font-black text-amber-200"></span>
+            </div>
+
+            <!-- Replay Voice Button (Floating bottom-left of playfield) -->
+            <button id="btn-replay-voice" class="hidden absolute bottom-3 left-3 z-25 px-3.5 py-2 rounded-full bg-cyan-500/25 hover:bg-cyan-500/40 active:scale-95 border border-cyan-300/60 backdrop-blur-md text-xs sm:text-sm font-black text-cyan-100 shadow-[0_0_16px_rgba(0,243,255,0.35)] flex items-center gap-1.5 transition">
+                <span>🔊</span>
+                <span>もう1回きく</span>
+            </button>
+
+            <!-- Danger Line at Bottom of Playfield -->
+            <div class="absolute bottom-0 left-0 right-0 h-1 danger-line z-20"></div>
+        </main>
+
+        <!-- BOTTOM CONTROLS (4 Large Japanese Meaning Buttons) -->
+        <section id="controls-panel" class="p-3 sm:p-4 bg-[#090c1f]/92 backdrop-blur-lg border-t border-cyan-500/30 shrink-0">
+            <div id="choices-grid" class="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                <button data-idx="0" class="choice-btn rounded-2xl p-3 sm:p-4 min-h-[72px] sm:min-h-[84px] flex items-center justify-center text-center">
+                    <span class="absolute top-1.5 left-2.5 text-[10px] font-cyber text-cyan-400/60 hidden sm:inline">[1]</span>
+                    <span class="choice-text text-lg sm:text-2xl font-black text-white tracking-wide leading-tight">---</span>
+                </button>
+                <button data-idx="1" class="choice-btn rounded-2xl p-3 sm:p-4 min-h-[72px] sm:min-h-[84px] flex items-center justify-center text-center">
+                    <span class="absolute top-1.5 left-2.5 text-[10px] font-cyber text-cyan-400/60 hidden sm:inline">[2]</span>
+                    <span class="choice-text text-lg sm:text-2xl font-black text-white tracking-wide leading-tight">---</span>
+                </button>
+                <button data-idx="2" class="choice-btn rounded-2xl p-3 sm:p-4 min-h-[72px] sm:min-h-[84px] flex items-center justify-center text-center">
+                    <span class="absolute top-1.5 left-2.5 text-[10px] font-cyber text-cyan-400/60 hidden sm:inline">[3]</span>
+                    <span class="choice-text text-lg sm:text-2xl font-black text-white tracking-wide leading-tight">---</span>
+                </button>
+                <button data-idx="3" class="choice-btn rounded-2xl p-3 sm:p-4 min-h-[72px] sm:min-h-[84px] flex items-center justify-center text-center">
+                    <span class="absolute top-1.5 left-2.5 text-[10px] font-cyber text-cyan-400/60 hidden sm:inline">[4]</span>
+                    <span class="choice-text text-lg sm:text-2xl font-black text-white tracking-wide leading-tight">---</span>
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- START SCREEN MODAL -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-[#050612]/88 backdrop-blur-md overflow-y-auto">
+        <div class="w-full max-w-md bg-[#0c112a]/95 border-2 border-cyan-400/45 rounded-3xl p-5 sm:p-7 shadow-[0_0_50px_rgba(0,243,255,0.22)] text-center my-auto">
+            <div class="inline-block px-3 py-1 mb-2 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 text-[11px] font-cyber tracking-widest">
+                RELAXED DOPAMINE VOCAB
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-cyber font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 drop-shadow-[0_0_16px_rgba(0,243,255,0.6)]">
+                WORD BLAST
+            </h1>
+            <p class="text-sm font-bold text-cyan-200/90 mt-1 mb-4">
+                まったりドパガキ英単語 ✨
+            </p>
+
+            <!-- 1. Level Selector -->
+            <div class="text-left mb-3.5">
+                <div class="text-[11px] font-bold text-slate-400 mb-1.5">① 単語レベル</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button data-diff="lv1" class="diff-btn selected py-2 px-1.5 rounded-xl border-2 border-cyan-400 bg-cyan-500/25 text-white font-bold text-xs shadow-[0_0_14px_rgba(0,243,255,0.45)] transition">
+                        超入門
+                        <div class="text-[10px] font-normal text-cyan-100/80">LV.1 (45語)</div>
+                    </button>
+                    <button data-diff="lv2" class="diff-btn py-2 px-1.5 rounded-xl border-2 border-emerald-400/35 bg-emerald-500/10 text-emerald-200 font-bold text-xs transition hover:bg-emerald-500/20">
+                        入門
+                        <div class="text-[10px] font-normal text-emerald-200/70">LV.2 (40語)</div>
+                    </button>
+                    <button data-diff="lv3" class="diff-btn py-2 px-1.5 rounded-xl border-2 border-fuchsia-400/35 bg-fuchsia-500/10 text-fuchsia-200 font-bold text-xs transition hover:bg-fuchsia-500/20">
+                        ちょいチャレ
+                        <div class="text-[10px] font-normal text-fuchsia-200/70">LV.3 (40語)</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Speed Selector -->
+            <div class="text-left mb-3.5">
+                <div class="text-[11px] font-bold text-slate-400 mb-1.5">② 落ちてくるスピード</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button data-speed="super_slow" class="speed-btn selected py-2 px-1.5 rounded-xl border-2 border-amber-300 bg-amber-400/20 text-white font-bold text-xs shadow-[0_0_14px_rgba(255,215,0,0.4)] transition">
+                        超ゆっくり
+                        <div class="text-[10px] font-normal text-amber-100/80">約15秒</div>
+                    </button>
+                    <button data-speed="slow" class="speed-btn py-2 px-1.5 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition hover:bg-white/10">
+                        ゆっくり
+                        <div class="text-[10px] font-normal text-slate-400">約11秒</div>
+                    </button>
+                    <button data-speed="normal" class="speed-btn py-2 px-1.5 rounded-xl border-2 border-white/15 bg-white/5 text-slate-200 font-bold text-xs transition hover:bg-white/10">
+                        ふつう
+                        <div class="text-[10px] font-normal text-slate-400">約8秒</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Endless Relaxed Toggle -->
+            <label class="flex items-center justify-between bg-white/5 hover:bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2.5 mb-4 cursor-pointer transition">
+                <div class="text-left">
+                    <div class="text-xs sm:text-sm font-bold text-white">ライフ無限（まったり練習）</div>
+                    <div class="text-[10px] text-slate-400">ゲームオーバーなしでずっと遊べます</div>
+                </div>
+                <input id="toggle-endless" type="checkbox" class="w-5 h-5 accent-cyan-400 rounded cursor-pointer">
+            </label>
+
+            <!-- Friendly Tips -->
+            <div class="bg-cyan-950/40 rounded-2xl p-3 mb-5 text-left text-[11px] sm:text-xs text-cyan-100/90 space-y-1 border border-cyan-400/20">
+                <div>🗣️ 単語が降ってくると自動で英語を読み上げます！</div>
+                <div>⚡ たった <span class="text-fuchsia-300 font-bold">5コンボ</span> でレインボー <span class="text-fuchsia-300 font-bold">FEVER</span> 突入！</div>
+            </div>
+
+            <!-- Start Button -->
+            <button id="btn-start" class="w-full py-4 rounded-2xl font-cyber font-black text-lg tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_28px_rgba(0,243,255,0.65)] hover:scale-[1.02] active:scale-[0.98] transition">
+                スタート！ ▶
+            </button>
+        </div>
+    </div>
+
+    <!-- RESULT / GAME OVER MODAL -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#050612]/90 backdrop-blur-md">
+        <div class="w-full max-w-md bg-[#0c112a]/95 border-2 border-fuchsia-500/50 rounded-3xl p-5 sm:p-7 shadow-[0_0_50px_rgba(255,0,234,0.25)] text-center max-h-[92dvh] flex flex-col">
+            <div id="res-subtitle" class="text-xs font-cyber tracking-widest text-cyan-300 uppercase mb-1">NICE PLAY!</div>
+            <h2 id="res-title" class="text-3xl font-cyber font-black text-white glow-magenta mb-4">RESULT</h2>
+
+            <!-- Stats -->
+            <div class="grid grid-cols-3 gap-2 mb-3.5">
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-[10px] font-cyber text-slate-400">SCORE</div>
+                    <div id="res-score" class="text-lg sm:text-xl font-cyber font-black text-cyan-300">0</div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-[10px] font-cyber text-slate-400">MAX COMBO</div>
+                    <div id="res-combo" class="text-lg sm:text-xl font-cyber font-black text-fuchsia-300">0</div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-2.5 border border-white/10">
+                    <div class="text-[10px] font-cyber text-slate-400">せいかい率</div>
+                    <div id="res-acc" class="text-lg sm:text-xl font-cyber font-black text-emerald-300">0%</div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-3 bg-gradient-to-r from-cyan-500/15 via-fuchsia-500/20 to-amber-500/15 rounded-2xl py-2 px-4 border border-white/15 mb-4">
+                <span class="text-xs font-cyber text-slate-300 tracking-wider">RANK</span>
+                <span id="res-rank" class="text-3xl font-cyber font-black text-amber-300 glow-gold">S+</span>
+            </div>
+
+            <!-- Missed Words Review (With Audio Replay Buttons) -->
+            <div class="text-left flex-1 min-h-0 flex flex-col mb-4">
+                <div class="text-xs font-bold text-cyan-300 mb-1.5 flex items-center justify-between">
+                    <span>📝 まちがえた単語のふくしゅう</span>
+                    <span id="res-missed-count" class="text-slate-400 font-normal">0語</span>
+                </div>
+                <div id="missed-list" class="custom-scroll overflow-y-auto bg-black/40 rounded-2xl p-2.5 border border-white/10 space-y-1.5 max-h-40 sm:max-h-48">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2.5 shrink-0">
+                <button id="btn-menu" class="px-4 py-3.5 rounded-2xl font-bold text-sm text-slate-200 bg-white/10 hover:bg-white/20 border border-white/15 transition">
+                    せってい
+                </button>
+                <button id="btn-retry" class="flex-1 py-3.5 rounded-2xl font-black text-base tracking-wider text-black bg-gradient-to-r from-cyan-400 via-teal-300 to-fuchsia-400 shadow-[0_0_24px_rgba(0,243,255,0.55)] hover:scale-[1.02] active:scale-[0.98] transition">
+                    もう1回あそぶ ↻
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. SUPER BEGINNER-FRIENDLY VOCABULARY (125 Unique Words across 3 Levels)
+         * ============================================================================
+         */
+        const VOCAB_DB = {
+            // 超入門 (LV.1): 45 unique ultra-easy everyday words
+            lv1: [
+                { en: "apple", ja: "りんご" }, { en: "dog", ja: "いぬ" },
+                { en: "cat", ja: "ねこ" }, { en: "bird", ja: "とり" },
+                { en: "sun", ja: "たいよう" }, { en: "moon", ja: "つき" },
+                { en: "star", ja: "ほし" }, { en: "water", ja: "みず" },
+                { en: "fire", ja: "ひ" }, { en: "sky", ja: "そら" },
+                { en: "sea", ja: "うみ" }, { en: "flower", ja: "はな" },
+                { en: "tree", ja: "き" }, { en: "rain", ja: "あめ" },
+                { en: "snow", ja: "ゆき" }, { en: "wind", ja: "かぜ" },
+                { en: "heart", ja: "こころ" }, { en: "smile", ja: "えがお" },
+                { en: "dream", ja: "ゆめ" }, { en: "music", ja: "おんがく" },
+                { en: "book", ja: "ほん" }, { en: "time", ja: "じかん" },
+                { en: "happy", ja: "しあわせ" }, { en: "red", ja: "あか" },
+                { en: "blue", ja: "あお" }, { en: "gold", ja: "きん" },
+                { en: "king", ja: "おうさま" }, { en: "magic", ja: "まほう" },
+                { en: "key", ja: "かぎ" }, { en: "door", ja: "どあ・とびら" },
+                { en: "hand", ja: "て" }, { en: "eye", ja: "め" },
+                { en: "night", ja: "よる" }, { en: "light", ja: "ひかり" },
+                { en: "sweet", ja: "あまい" }, { en: "hot", ja: "あつい" },
+                { en: "cold", ja: "つめたい" }, { en: "big", ja: "おおきい" },
+                { en: "small", ja: "ちいさい" }, { en: "love", ja: "あい" },
+                { en: "cake", ja: "けーき" }, { en: "milk", ja: "ぎゅうにゅう" },
+                { en: "fish", ja: "さかな" }, { en: "cloud", ja: "くも" },
+                { en: "home", ja: "いえ・おうち" }
+            ],
+            // 入門 (LV.2): 40 unique basic junior-high level words
+            lv2: [
+                { en: "eat", ja: "たべる" }, { en: "drink", ja: "のむ" },
+                { en: "run", ja: "はしる" }, { en: "sleep", ja: "ねる" },
+                { en: "walk", ja: "あるく" }, { en: "play", ja: "あそぶ" },
+                { en: "read", ja: "よむ" }, { en: "write", ja: "かく" },
+                { en: "speak", ja: "はなす" }, { en: "listen", ja: "きく" },
+                { en: "friend", ja: "ともだち" }, { en: "school", ja: "がっこう" },
+                { en: "morning", ja: "あさ" }, { en: "today", ja: "きょう" },
+                { en: "tomorrow", ja: "あした" }, { en: "always", ja: "いつも" },
+                { en: "good", ja: "よい" }, { en: "new", ja: "あたらしい" },
+                { en: "old", ja: "ふるい" }, { en: "fast", ja: "はやい" },
+                { en: "slow", ja: "おそい" }, { en: "strong", ja: "つよい" },
+                { en: "warm", ja: "あたたかい" }, { en: "cute", ja: "かわいい" },
+                { en: "spring", ja: "はる" }, { en: "summer", ja: "なつ" },
+                { en: "autumn", ja: "あき" }, { en: "winter", ja: "ふゆ" },
+                { en: "world", ja: "せかい" }, { en: "hope", ja: "きぼう" },
+                { en: "peace", ja: "へいわ" }, { en: "song", ja: "うた" },
+                { en: "dance", ja: "おどる" }, { en: "laugh", ja: "わらう" },
+                { en: "clean", ja: "きれい" }, { en: "dark", ja: "くらい" },
+                { en: "bright", ja: "あかるい" }, { en: "open", ja: "あける" },
+                { en: "close", ja: "しめる" }, { en: "thank", ja: "かんしゃする" }
+            ],
+            // ちょいチャレ (LV.3): 40 unique step-up everyday/fantasy words
+            lv3: [
+                { en: "adventure", ja: "ぼうけん" }, { en: "memory", ja: "おもいで" },
+                { en: "secret", ja: "ひみつ" }, { en: "treasure", ja: "たからもの" },
+                { en: "journey", ja: "たび" }, { en: "courage", ja: "ゆうき" },
+                { en: "miracle", ja: "きせき" }, { en: "future", ja: "みらい" },
+                { en: "forever", ja: "えいえん" }, { en: "crystal", ja: "すいしょう" },
+                { en: "shadow", ja: "かげ" }, { en: "feather", ja: "はね" },
+                { en: "whisper", ja: "ささやく" }, { en: "sparkle", ja: "かがやく" },
+                { en: "gentle", ja: "やさしい" }, { en: "freedom", ja: "じゆう" },
+                { en: "melody", ja: "せんりつ" }, { en: "rainbow", ja: "にじ" },
+                { en: "forest", ja: "もり" }, { en: "island", ja: "しま" },
+                { en: "thunder", ja: "かみなり" }, { en: "breeze", ja: "そよかぜ" },
+                { en: "promise", ja: "やくそく" }, { en: "destiny", ja: "うんめい" },
+                { en: "harmony", ja: "ちょうわ" }, { en: "bloom", ja: "さく" },
+                { en: "wings", ja: "つばさ" }, { en: "shield", ja: "たて" },
+                { en: "sword", ja: "けん" }, { en: "potion", ja: "くすり" },
+                { en: "lantern", ja: "らんたん" }, { en: "compass", ja: "らしんばん" },
+                { en: "horizon", ja: "ちへいせん" }, { en: "silence", ja: "しじま" },
+                { en: "wonder", ja: "ふしぎ" }, { en: "echo", ja: "こだま" },
+                { en: "comet", ja: "すいせい" }, { en: "aurora", ja: "おーろら" },
+                { en: "prism", ja: "ぷりずむ" }, { en: "legend", ja: "でんせつ" }
+            ]
+        };
+
+        // Falling duration in seconds (from top to bottom)
+        const SPEED_SECONDS = {
+            super_slow: 15,
+            slow: 11,
+            normal: 8
+        };
+
+        const SPAWN_BREATH_DELAY = 1.4; // Generous 1.4s breathing interval between words
+        const FEVER_COMBO_THRESHOLD = 5; // Easy-to-reach 5 combo for FEVER!
+        const HYPE_WORDS = ["NICE!", "GREAT!", "AMAZING!", "GODLIKE!", "脳汁MAX!!"];
+
+        /**
+         * ============================================================================
+         * 2. PROCEDURAL WEB AUDIO SYNTH + WEB SPEECH API
+         * ============================================================================
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.seEnabled = true;
+                this.voiceEnabled = true; // ON by default for beginners!
+                this.scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+            }
+
+            unlock() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                // Warm up speechSynthesis on user gesture
+                if ('speechSynthesis' in window) {
+                    try {
+                        window.speechSynthesis.cancel();
+                    } catch (e) {}
+                }
+            }
+
+            playHit(combo, isGolden = false) {
+                if (!this.seEnabled) return;
+                this.unlock();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const noteIdx = Math.min(combo - 1, this.scale.length - 1);
+                const baseFreq = this.scale[Math.max(0, noteIdx)];
+
+                // 1. Punchy Sub-Bass
+                const subOsc = this.ctx.createOscillator();
+                const subGain = this.ctx.createGain();
+                subOsc.type = 'sine';
+                subOsc.frequency.setValueAtTime(145, now);
+                subOsc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+                subGain.gain.setValueAtTime(0.42, now);
+                subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                subOsc.connect(subGain).connect(this.ctx.destination);
+                subOsc.start(now);
+                subOsc.stop(now + 0.15);
+
+                // 2. Shimmering Pentatonic Chord
+                const ratios = isGolden ? [1, 1.25, 1.5, 2, 2.5] : [1, 1.5, 2];
+                ratios.forEach((ratio, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = i === 0 ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(baseFreq * ratio, now + i * 0.02);
+                    gain.gain.setValueAtTime(0.18 / (i + 1), now + i * 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32 + i * 0.04);
+                    osc.connect(gain).connect(this.ctx.destination);
+                    osc.start(now + i * 0.02);
+                    osc.stop(now + 0.38 + i * 0.04);
+                });
+            }
+
+            playFever() {
+                if (!this.seEnabled) return;
+                this.unlock();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.2, now + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45 + i * 0.06);
+                    osc.connect(gain).connect(this.ctx.destination);
+                    osc.start(now + i * 0.06);
+                    osc.stop(now + 0.5 + i * 0.06);
+                });
+            }
+
+            // Gentle, non-harsh low thud for wrong tap
+            playSoftWrong() {
+                if (!this.seEnabled) return;
+                this.unlock();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(95, now + 0.15);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain).connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            speak(word, force = false) {
+                if (!force && !this.voiceEnabled) return;
+                if (!('speechSynthesis' in window)) return;
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(word);
+                    utter.lang = 'en-US';
+                    utter.rate = 0.85; // Clear & slightly slower for beginners
+                    utter.pitch = 1.0;
+                    utter.volume = 0.95;
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    // Ignore speech synthesis errors
+                }
+            }
+        }
+
+        const audio = new SoundEngine();
+
+        /**
+         * ============================================================================
+         * 3. CANVAS DOPAMINE VFX ENGINE (50+ Particles, Stars, Lasers, Shockwaves)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('fx-canvas');
+        const ctx = canvas.getContext('2d');
+        let cw = window.innerWidth;
+        let ch = window.innerHeight;
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            cw = window.innerWidth;
+            ch = window.innerHeight;
+            canvas.width = cw * dpr;
+            canvas.height = ch * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const particles = [];
+        const shockwaves = [];
+        const lasers = [];
+        const popups = [];
+        const bgSparks = Array.from({ length: 36 }, () => ({
+            x: Math.random() * cw,
+            y: Math.random() * ch,
+            r: Math.random() * 2.2 + 0.8,
+            vy: -(Math.random() * 22 + 8),
+            alpha: Math.random() * 0.5 + 0.2
+        }));
+
+        let gridOffset = 0;
+
+        function drawStar(c, x, y, r) {
+            c.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const a1 = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                const a2 = a1 + Math.PI / 5;
+                c.lineTo(x + Math.cos(a1) * r, y + Math.sin(a1) * r);
+                c.lineTo(x + Math.cos(a2) * r * 0.45, y + Math.sin(a2) * r * 0.45);
+            }
+            c.closePath();
+            c.fill();
+        }
+
+        function spawnExplosion(x, y, isGolden, isFever) {
+            const count = isFever ? 72 : 54;
+            const palette = isGolden
+                ? ['#ffd700', '#fff3b0', '#ff9900', '#ffffff']
+                : isFever
+                    ? ['#00f3ff', '#ff00ea', '#39ff14', '#ffd700', '#ffffff']
+                    : ['#00f3ff', '#ff00ea', '#39ff14', '#ffffff'];
+
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 520 + 90;
+                const shapeRoll = Math.random();
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: Math.random() * 6.5 + 3,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    life: 1,
+                    decay: Math.random() * 1.15 + 0.75,
+                    shape: shapeRoll < 0.35 ? 'star' : (shapeRoll < 0.7 ? 'shard' : 'circle'),
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 14
+                });
+            }
+
+            // Triple Shockwave Rings in Fever, Double normally
+            shockwaves.push({ x, y, r: 10, maxR: isFever ? 220 : 155, color: isGolden ? '#ffd700' : '#00f3ff', life: 1, width: 7 });
+            shockwaves.push({ x, y, r: 6, maxR: isFever ? 155 : 105, color: '#ff00ea', life: 1, width: 4 });
+            if (isFever) {
+                shockwaves.push({ x, y, r: 4, maxR: 110, color: '#39ff14', life: 1, width: 3 });
+            }
+        }
+
+        function spawnSoftMissEffect(x, y) {
+            for (let i = 0; i < 24; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 240 + 40;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 60,
+                    size: Math.random() * 4.5 + 2,
+                    color: i % 2 === 0 ? '#ff3b6b' : '#ffb347',
+                    life: 1,
+                    decay: 1.4,
+                    shape: 'circle',
+                    rot: 0,
+                    vrot: 0
+                });
+            }
+            shockwaves.push({ x, y, r: 8, maxR: 105, color: '#ff3b6b', life: 1, width: 4 });
+        }
+
+        function spawnLaser(x1, y1, x2, y2, color, isFever) {
+            lasers.push({ x1, y1, x2, y2, color, life: 1, thick: isFever ? 16 : 11 });
+        }
+
+        function spawnPopup(x, y, text, subtext, color) {
+            popups.push({
+                x: Math.max(90, Math.min(cw - 90, x)),
+                y,
+                text,
+                subtext,
+                color,
+                life: 1,
+                scale: 0.35
+            });
+        }
+
+        function renderCanvas(dt, isFever) {
+            ctx.clearRect(0, 0, cw, ch);
+
+            // 1. Cyber-Pop Perspective Grid
+            gridOffset = (gridOffset + dt * (isFever ? 110 : 35)) % 48;
+            ctx.save();
+            ctx.strokeStyle = isFever ? 'rgba(255, 0, 234, 0.22)' : 'rgba(0, 243, 255, 0.1)';
+            ctx.lineWidth = 1;
+
+            const horizon = ch * 0.28;
+            for (let y = horizon + gridOffset; y < ch; y += 48) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(cw, y);
+                ctx.stroke();
+            }
+            const cx = cw / 2;
+            for (let i = -8; i <= 8; i++) {
+                ctx.beginPath();
+                ctx.moveTo(cx + i * 35, horizon);
+                ctx.lineTo(cx + i * 240, ch);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 2. Fever Aurora Glow
+            if (isFever) {
+                const grad = ctx.createRadialGradient(cw / 2, ch * 0.42, 20, cw / 2, ch * 0.42, cw * 0.75);
+                grad.addColorStop(0, 'rgba(255, 0, 234, 0.16)');
+                grad.addColorStop(0.5, 'rgba(0, 243, 255, 0.09)');
+                grad.addColorStop(1, 'rgba(7, 7, 20, 0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, cw, ch);
+            }
+
+            // 3. Ambient Floating Sparks
+            for (const s of bgSparks) {
+                s.y += s.vy * dt * (isFever ? 2.4 : 1);
+                if (s.y < -10) {
+                    s.y = ch + 10;
+                    s.x = Math.random() * cw;
+                }
+                ctx.fillStyle = isFever ? `rgba(255, 215, 0, ${s.alpha})` : `rgba(0, 243, 255, ${s.alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 4. Lasers
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                const l = lasers[i];
+                l.life -= dt * 4.8;
+                if (l.life <= 0) { lasers.splice(i, 1); continue; }
+
+                ctx.strokeStyle = l.color;
+                ctx.lineWidth = l.thick * l.life;
+                ctx.shadowBlur = 24;
+                ctx.shadowColor = l.color;
+                ctx.beginPath();
+                ctx.moveTo(l.x1, l.y1);
+                const mx = (l.x1 + l.x2) / 2 + (Math.random() - 0.5) * 24;
+                const my = (l.y1 + l.y2) / 2 + (Math.random() - 0.5) * 24;
+                ctx.lineTo(mx, my);
+                ctx.lineTo(l.x2, l.y2);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = (l.thick * 0.35) * l.life;
+                ctx.stroke();
+            }
+
+            // 5. Shockwaves
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.life -= dt * 2.9;
+                if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
+                sw.r += (sw.maxR - sw.r) * dt * 9.5;
+
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = Math.max(0, sw.life);
+                ctx.lineWidth = sw.width * sw.life;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 6. Explosion Particles & Stars
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt * p.decay;
+                if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vx *= 0.94;
+                p.vy *= 0.94;
+                p.vy += 240 * dt;
+                p.rot += p.vrot * dt;
+
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                if (p.shape === 'star') {
+                    drawStar(ctx, 0, 0, p.size * 1.2);
+                } else if (p.shape === 'shard') {
+                    ctx.fillRect(-p.size, -p.size * 0.4, p.size * 2, p.size * 0.8);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+            ctx.restore();
+
+            // 7. Kinetic Callout Popups
+            ctx.save();
+            ctx.textAlign = 'center';
+            for (let i = popups.length - 1; i >= 0; i--) {
+                const pop = popups[i];
+                pop.life -= dt * 1.25;
+                if (pop.life <= 0) { popups.splice(i, 1); continue; }
+
+                pop.y -= 50 * dt;
+                pop.scale += (1.15 - pop.scale) * dt * 15;
+
+                ctx.save();
+                ctx.translate(pop.x, pop.y);
+                ctx.scale(pop.scale, pop.scale);
+                ctx.globalAlpha = Math.min(1, pop.life * 1.6);
+
+                ctx.font = '900 28px "Orbitron", "M PLUS Rounded 1c", sans-serif';
+                ctx.shadowBlur = 16;
+                ctx.shadowColor = pop.color;
+                ctx.fillStyle = pop.color;
+                ctx.fillText(pop.text, 0, 0);
+
+                if (pop.subtext) {
+                    ctx.font = '900 16px "Orbitron", "M PLUS Rounded 1c", sans-serif';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowBlur = 8;
+                    ctx.fillText(pop.subtext, 0, 24);
+                }
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * ============================================================================
+         * 4. CORE GAME STATE & RELAXED ONE-AT-A-TIME PACING
+         * ============================================================================
+         */
+        const els = {
+            wrapper: document.getElementById('game-wrapper'),
+            playfield: document.getElementById('playfield'),
+            wordsLayer: document.getElementById('words-layer'),
+            hudScore: document.getElementById('hud-score'),
+            hudCombo: document.getElementById('hud-combo'),
+            hudFeverBadge: document.getElementById('hud-fever-badge'),
+            hudLives: document.getElementById('hud-lives'),
+            feverBar: document.getElementById('fever-bar'),
+            flashOverlay: document.getElementById('flash-overlay'),
+            hintToast: document.getElementById('hint-toast'),
+            hintToastText: document.getElementById('hint-toast-text'),
+            btnReplayVoice: document.getElementById('btn-replay-voice'),
+            choiceBtns: Array.from(document.querySelectorAll('.choice-btn')),
+            startScreen: document.getElementById('start-screen'),
+            gameoverScreen: document.getElementById('gameover-screen'),
+            diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
+            speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
+            toggleEndless: document.getElementById('toggle-endless'),
+            btnStart: document.getElementById('btn-start'),
+            btnRetry: document.getElementById('btn-retry'),
+            btnMenu: document.getElementById('btn-menu'),
+            btnFinish: document.getElementById('btn-finish'),
+            btnSound: document.getElementById('btn-sound'),
+            iconSound: document.getElementById('icon-sound'),
+            labelSound: document.getElementById('label-sound'),
+            btnVoice: document.getElementById('btn-voice'),
+            iconVoice: document.getElementById('icon-voice'),
+            labelVoice: document.getElementById('label-voice'),
+            resSubtitle: document.getElementById('res-subtitle'),
+            resTitle: document.getElementById('res-title'),
+            resScore: document.getElementById('res-score'),
+            resCombo: document.getElementById('res-combo'),
+            resAcc: document.getElementById('res-acc'),
+            resRank: document.getElementById('res-rank'),
+            resMissedCount: document.getElementById('res-missed-count'),
+            missedList: document.getElementById('missed-list')
+        };
+
+        let hintTimer = null;
+
+        let state = {
+            running: false,
+            difficulty: 'lv1',
+            speedMode: 'super_slow',
+            endless: false,
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            lives: 5,
+            correctCount: 0,
+            totalAttempts: 0,
+            isFever: false,
+            currentWord: null,     // Strictly ONE word at a time!
+            lastWordEn: null,      // Avoid immediate repeats
+            nextSpawnDelay: 0,     // Comfortable breathing interval
+            choices: [],
+            missedWords: [],
+            hitstop: 0,
+            shakeTime: 0,
+            shakeIntensity: 0
+        };
+
+        function triggerShake(intensity = 8, duration = 0.16) {
+            state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+            state.shakeTime = Math.max(state.shakeTime, duration);
+        }
+
+        function triggerFlash(color, opacity = 0.22) {
+            els.flashOverlay.style.backgroundColor = color;
+            els.flashOverlay.style.opacity = opacity;
+            setTimeout(() => {
+                els.flashOverlay.style.opacity = 0;
+            }, 95);
+        }
+
+        function showHintToast(message) {
+            els.hintToastText.textContent = message;
+            els.hintToast.style.opacity = '1';
+            clearTimeout(hintTimer);
+            hintTimer = setTimeout(() => {
+                els.hintToast.style.opacity = '0';
+            }, 1800);
+        }
+
+        function renderLives() {
+            els.hudLives.innerHTML = '';
+            if (state.endless) {
+                els.hudLives.innerHTML = `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold">∞ 練習中</span>`;
+                return;
+            }
+            for (let i = 0; i < 5; i++) {
+                const alive = i < state.lives;
+                const span = document.createElement('span');
+                span.className = alive
+                    ? 'drop-shadow-[0_0_6px_rgba(255,59,107,0.85)]'
+                    : 'opacity-20 grayscale';
+                span.textContent = '❤️';
+                els.hudLives.appendChild(span);
+            }
+        }
+
+        function updateHUD(popCombo = false) {
+            els.hudScore.textContent = state.score.toLocaleString();
+            els.hudCombo.textContent = state.combo;
+
+            if (popCombo) {
+                els.hudCombo.classList.remove('combo-pop');
+                void els.hudCombo.offsetWidth;
+                els.hudCombo.classList.add('combo-pop');
+            }
+
+            // FEVER triggers at 5 combo!
+            const wasFever = state.isFever;
+            state.isFever = state.combo >= FEVER_COMBO_THRESHOLD;
+
+            if (state.isFever && !wasFever) {
+                audio.playFever();
+                document.body.classList.add('fever-active');
+                els.hudFeverBadge.classList.remove('hidden');
+                triggerFlash('#ff00ea', 0.28);
+                triggerShake(13, 0.24);
+                spawnPopup(cw / 2, ch * 0.36, "FEVER MODE!!", "SCORE x2", "#ff00ea");
+            } else if (!state.isFever && wasFever) {
+                document.body.classList.remove('fever-active');
+                els.hudFeverBadge.classList.add('hidden');
+            }
+
+            const feverPct = state.isFever ? 100 : Math.min(100, (state.combo / FEVER_COMBO_THRESHOLD) * 100);
+            els.feverBar.style.width = `${feverPct}%`;
+            renderLives();
+        }
+
+        function clearChoicesUI() {
+            els.choiceBtns.forEach(btn => {
+                btn.querySelector('.choice-text').textContent = '・・・';
+                btn.classList.remove('wrong-shake', 'correct-flash');
+                btn.disabled = true;
+                btn.classList.add('opacity-50');
+            });
+            els.btnReplayVoice.classList.add('hidden');
+        }
+
+        function generateChoices(targetWord) {
+            const pool = VOCAB_DB[state.difficulty];
+            const distractors = [];
+            const used = new Set([targetWord.ja]);
+
+            while (distractors.length < 3) {
+                const pick = pool[Math.floor(Math.random() * pool.length)];
+                if (!used.has(pick.ja)) {
+                    used.add(pick.ja);
+                    distractors.push(pick.ja);
+                }
+            }
+
+            const options = [
+                { text: targetWord.ja, correct: true },
+                ...distractors.map(t => ({ text: t, correct: false }))
+            ];
+
+            // Fisher-Yates shuffle
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+
+            state.choices = options;
+            els.choiceBtns.forEach((btn, idx) => {
+                btn.querySelector('.choice-text').textContent = options[idx].text;
+                btn.classList.remove('wrong-shake', 'correct-flash', 'opacity-50');
+                btn.disabled = false;
+            });
+            els.btnReplayVoice.classList.remove('hidden');
+        }
+
+        function spawnNextWord() {
+            const rect = els.playfield.getBoundingClientRect();
+            const pool = VOCAB_DB[state.difficulty];
+            const candidates = pool.filter(w => w.en !== state.lastWordEn);
+            const wordData = candidates[Math.floor(Math.random() * candidates.length)];
+            state.lastWordEn = wordData.en;
+
+            const isGolden = Math.random() < 0.14;
+
+            // Keep word nicely centered with gentle horizontal variety
+            const margin = Math.min(120, rect.width * 0.25);
+            const x = margin + Math.random() * Math.max(10, rect.width - margin * 2);
+
+            // Compute exact pixel/sec speed from chosen fall duration
+            const fallDuration = SPEED_SECONDS[state.speedMode] || 15;
+            const travelDistance = Math.max(220, rect.height - 30);
+            const speed = travelDistance / fallDuration;
+
+            const el = document.createElement('div');
+            el.className = `word-card ${isGolden ? 'golden' : ''}`;
+            el.title = 'タップでもう1回発音をきく';
+            el.innerHTML = `
+                <span class="lock-bracket lb-tl"></span>
+                <span class="lock-bracket lb-tr"></span>
+                <span class="lock-bracket lb-bl"></span>
+                <span class="lock-bracket lb-br"></span>
+                <div class="flex items-center gap-2">
+                    <span class="text-base sm:text-lg opacity-85">🔊</span>
+                    <span class="word-text text-xl sm:text-3xl font-cyber font-black tracking-wide text-white">${wordData.en}</span>
+                    ${isGolden ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-400/25 text-xs font-black text-amber-300">x3</span>' : ''}
+                </div>
+            `;
+            el.style.left = `${x}px`;
+            el.style.top = `18px`;
+
+            // Allow tapping the falling word card to replay pronunciation!
+            el.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                audio.speak(wordData.en, true);
+            });
+
+            els.wordsLayer.innerHTML = '';
+            els.wordsLayer.appendChild(el);
+
+            state.currentWord = {
+                en: wordData.en,
+                ja: wordData.ja,
+                x,
+                y: 18,
+                speed,
+                isGolden,
+                el
+            };
+
+            generateChoices(state.currentWord);
+
+            // Automatically read the word aloud as soon as it starts falling!
+            audio.speak(wordData.en);
+        }
+
+        function recordMissed(wordObj) {
+            if (!state.missedWords.some(m => m.en === wordObj.en)) {
+                state.missedWords.push({ en: wordObj.en, ja: wordObj.ja });
+            }
+        }
+
+        function handleChoice(idx) {
+            if (!state.running || !state.currentWord) return;
+            const choice = state.choices[idx];
+            if (!choice) return;
+
+            const btn = els.choiceBtns[idx];
+            const target = state.currentWord;
+            state.totalAttempts++;
+
+            if (choice.correct) {
+                // CORRECT HIT -> DOPAMINE BLAST!
+                state.correctCount++;
+                state.combo++;
+                state.maxCombo = Math.max(state.maxCombo, state.combo);
+
+                const basePts = 100 + Math.min(state.combo * 20, 300);
+                const mult = (state.isFever ? 2 : 1) * (target.isGolden ? 3 : 1);
+                const gained = basePts * mult;
+                state.score += gained;
+
+                const btnRect = btn.getBoundingClientRect();
+                const wordRect = target.el.getBoundingClientRect();
+                const bx = btnRect.left + btnRect.width / 2;
+                const by = btnRect.top + btnRect.height / 2;
+                const wx = wordRect.left + wordRect.width / 2;
+                const wy = wordRect.top + wordRect.height / 2;
+
+                const laserColor = target.isGolden ? '#ffd700' : (state.isFever ? '#ff00ea' : '#00f3ff');
+                spawnLaser(bx, by, wx, wy, laserColor, state.isFever);
+                spawnExplosion(wx, wy, target.isGolden, state.isFever);
+
+                const hypeIdx = Math.min(Math.floor((state.combo - 1) / 2), HYPE_WORDS.length - 1);
+                const hypeText = target.isGolden ? "GOLDEN!!" : HYPE_WORDS[hypeIdx];
+                spawnPopup(wx, wy - 16, hypeText, `+${gained}`, laserColor);
+
+                audio.playHit(state.combo, target.isGolden);
+
+                btn.classList.add('correct-flash');
+                setTimeout(() => btn.classList.remove('correct-flash'), 160);
+
+                state.hitstop = 0.032;
+                triggerShake(state.isFever ? 12 : 8, 0.15);
+                triggerFlash(laserColor, state.isFever ? 0.17 : 0.1);
+
+                // Remove word and start comfortable breathing delay
+                target.el.remove();
+                state.currentWord = null;
+                state.nextSpawnDelay = SPAWN_BREATH_DELAY;
+                clearChoicesUI();
+                updateHUD(true);
+            } else {
+                // WRONG TAP (Gentle feedback, keep word falling so player can try again!)
+                audio.playSoftWrong();
+                state.combo = 0;
+                recordMissed(target);
+
+                btn.classList.remove('wrong-shake');
+                void btn.offsetWidth;
+                btn.classList.add('wrong-shake');
+                triggerShake(5, 0.12);
+                updateHUD(false);
+            }
+        }
+
+        function handleWordDropped() {
+            const w = state.currentWord;
+            if (!w) return;
+
+            const rect = w.el.getBoundingClientRect();
+            spawnSoftMissEffect(rect.left + rect.width / 2, rect.top);
+            showHintToast(`せいかいは「${w.ja}」だったよ！ (${w.en})`);
+
+            recordMissed(w);
+            w.el.remove();
+            state.currentWord = null;
+            clearChoicesUI();
+
+            state.combo = 0;
+            if (!state.endless) {
+                state.lives--;
+            }
+
+            audio.playSoftWrong();
+            triggerShake(8, 0.16);
+            triggerFlash('#ff3b6b', 0.2);
+            updateHUD(false);
+
+            if (!state.endless && state.lives <= 0) {
+                setTimeout(() => endGame(false), 600);
+            } else {
+                state.nextSpawnDelay = SPAWN_BREATH_DELAY + 0.3;
+            }
+        }
+
+        function startGame() {
+            audio.unlock();
+            els.wordsLayer.innerHTML = '';
+            document.body.classList.remove('fever-active');
+            els.hudFeverBadge.classList.add('hidden');
+            els.hintToast.style.opacity = '0';
+
+            state = {
+                ...state,
+                running: true,
+                endless: els.toggleEndless.checked,
+                score: 0,
+                combo: 0,
+                maxCombo: 0,
+                lives: 5,
+                correctCount: 0,
+                totalAttempts: 0,
+                isFever: false,
+                currentWord: null,
+                lastWordEn: null,
+                nextSpawnDelay: 0.4,
+                choices: [],
+                missedWords: [],
+                hitstop: 0,
+                shakeTime: 0,
+                shakeIntensity: 0
+            };
+
+            els.startScreen.classList.add('hidden');
+            els.gameoverScreen.classList.add('hidden');
+            clearChoicesUI();
+            updateHUD(false);
+        }
+
+        function endGame(earlyFinish = false) {
+            state.running = false;
+            if (state.currentWord) {
+                state.currentWord.el.remove();
+                state.currentWord = null;
+            }
+            document.body.classList.remove('fever-active');
+            els.hudFeverBadge.classList.add('hidden');
+            els.btnReplayVoice.classList.add('hidden');
+
+            const acc = state.totalAttempts > 0
+                ? Math.round((state.correctCount / state.totalAttempts) * 100)
+                : 0;
+
+            let rank = 'B';
+            if (state.score >= 6000 && acc >= 85) rank = 'S+';
+            else if (state.score >= 3500) rank = 'S';
+            else if (state.score >= 1800) rank = 'A';
+            else if (state.score === 0) rank = '-';
+
+            els.resSubtitle.textContent = earlyFinish ? 'おつかれさま！' : 'NICE TRY!';
+            els.resTitle.textContent = earlyFinish ? 'RESULT' : 'GAME OVER';
+            els.resScore.textContent = state.score.toLocaleString();
+            els.resCombo.textContent = state.maxCombo;
+            els.resAcc.textContent = `${acc}%`;
+            els.resRank.textContent = rank;
+
+            // Render Missed Words Review with Audio Replay Button
+            els.resMissedCount.textContent = `${state.missedWords.length}語`;
+            els.missedList.innerHTML = '';
+            if (state.missedWords.length === 0) {
+                els.missedList.innerHTML = `<div class="text-center py-4 text-xs font-bold text-emerald-300">ミスなし！すばらしい！ 🎉</div>`;
+            } else {
+                state.missedWords.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs sm:text-sm';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <button class="review-speak-btn w-7 h-7 rounded-full bg-cyan-500/25 hover:bg-cyan-500/45 border border-cyan-400/50 flex items-center justify-center text-xs transition" title="発音をきく">🔊</button>
+                            <span class="font-cyber font-bold text-cyan-300">${item.en}</span>
+                        </div>
+                        <span class="font-bold text-slate-100">${item.ja}</span>
+                    `;
+                    row.querySelector('.review-speak-btn').addEventListener('click', () => {
+                        audio.speak(item.en, true);
+                    });
+                    els.missedList.appendChild(row);
+                });
+            }
+
+            els.gameoverScreen.classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 5. MAIN 60FPS GAME LOOP
+         * ============================================================================
+         */
+        let lastTime = performance.now();
+
+        function gameLoop(now) {
+            const rawDt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            // Screen Shake
+            if (state.shakeTime > 0) {
+                state.shakeTime -= rawDt;
+                const dx = (Math.random() - 0.5) * 2 * state.shakeIntensity;
+                const dy = (Math.random() - 0.5) * 2 * state.shakeIntensity;
+                els.wrapper.style.transform = `translate(${dx}px, ${dy}px)`;
+            } else {
+                els.wrapper.style.transform = 'translate(0, 0)';
+                state.shakeIntensity = 0;
+            }
+
+            renderCanvas(rawDt, state.isFever);
+
+            if (state.running) {
+                if (state.hitstop > 0) {
+                    state.hitstop -= rawDt;
+                } else {
+                    const dt = rawDt;
+
+                    if (state.currentWord) {
+                        const w = state.currentWord;
+                        w.y += w.speed * dt;
+                        w.el.style.top = `${w.y}px`;
+
+                        const dangerY = els.playfield.clientHeight - 16;
+                        w.el.classList.toggle('danger', w.y > dangerY * 0.8);
+
+                        if (w.y >= dangerY) {
+                            handleWordDropped();
+                        }
+                    } else {
+                        // Breathing interval before spawning the next single word
+                        state.nextSpawnDelay -= dt;
+                        if (state.nextSpawnDelay <= 0) {
+                            spawnNextWord();
+                        }
+                    }
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ============================================================================
+         * 6. EVENT LISTENERS
+         * ============================================================================
+         */
+        els.choiceBtns.forEach((btn, idx) => {
+            btn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                if (!btn.disabled) handleChoice(idx);
+            });
+        });
+
+        els.btnReplayVoice.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (state.currentWord) {
+                audio.speak(state.currentWord.en, true);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (!state.running) return;
+            if (e.key >= '1' && e.key <= '4') {
+                const idx = parseInt(e.key, 10) - 1;
+                const btn = els.choiceBtns[idx];
+                if (!btn.disabled) {
+                    btn.classList.add('pressed');
+                    setTimeout(() => btn.classList.remove('pressed'), 100);
+                    handleChoice(idx);
+                }
+            } else if (e.key === ' ' && state.currentWord) {
+                e.preventDefault();
+                audio.speak(state.currentWord.en, true);
+            }
+        });
+
+        // Level selector
+        els.diffBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.difficulty = btn.dataset.diff;
+                els.diffBtns.forEach(b => {
+                    b.classList.remove('selected', 'shadow-[0_0_14px_rgba(0,243,255,0.45)]', 'bg-cyan-500/25', 'text-white', 'border-cyan-400');
+                });
+                btn.classList.add('selected', 'shadow-[0_0_14px_rgba(0,243,255,0.45)]', 'bg-cyan-500/25', 'text-white', 'border-cyan-400');
+            });
+        });
+
+        // Speed selector
+        els.speedBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.speedMode = btn.dataset.speed;
+                els.speedBtns.forEach(b => {
+                    b.classList.remove('selected', 'shadow-[0_0_14px_rgba(255,215,0,0.4)]', 'bg-amber-400/20', 'text-white', 'border-amber-300');
+                    b.classList.add('border-white/15', 'bg-white/5', 'text-slate-200');
+                });
+                btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-200');
+                btn.classList.add('selected', 'shadow-[0_0_14px_rgba(255,215,0,0.4)]', 'bg-amber-400/20', 'text-white', 'border-amber-300');
+            });
+        });
+
+        els.btnStart.addEventListener('click', startGame);
+        els.btnRetry.addEventListener('click', startGame);
+        els.btnFinish.addEventListener('click', () => {
+            if (state.running) endGame(true);
+        });
+        els.btnMenu.addEventListener('click', () => {
+            els.gameoverScreen.classList.add('hidden');
+            els.startScreen.classList.remove('hidden');
+        });
+
+        // SE & Voice Toggles
+        els.btnSound.addEventListener('click', () => {
+            audio.seEnabled = !audio.seEnabled;
+            els.iconSound.textContent = audio.seEnabled ? '🔊' : '🔇';
+            els.labelSound.textContent = audio.seEnabled ? 'SE ON' : 'SE OFF';
+            els.btnSound.classList.toggle('opacity-50', !audio.seEnabled);
+        });
+
+        els.btnVoice.addEventListener('click', () => {
+            audio.voiceEnabled = !audio.voiceEnabled;
+            els.iconVoice.textContent = audio.voiceEnabled ? '🗣️' : '🤫';
+            els.labelVoice.textContent = audio.voiceEnabled ? 'VOICE ON' : 'VOICE OFF';
+            els.btnVoice.classList.toggle('opacity-50', !audio.voiceEnabled);
+        });
+
+        // Boot Loop
+        window.onload = function () {
+            renderLives();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
